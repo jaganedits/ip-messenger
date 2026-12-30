@@ -1,0 +1,42 @@
+# IP Messenger
+
+A messenger for the local network, without a server. It also works with people who use the original [IP Messenger](https://ipmsg.org).
+
+The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger/releases/latest).
+
+## Install
+
+1. Download `IPMessenger.exe` and put it in a folder where it can stay, for example `Documents\IPMessenger`. Nothing else is needed (64-bit Windows 10 or 11).
+2. If the original IP Messenger is running, exit it from its icon near the clock. Both use the same port, so only one can run at a time.
+3. Open `IPMessenger.exe`. Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
+4. If the Windows firewall asks, allow **Private networks**. Without this, nobody can find you.
+5. Click the gear icon, enter your name and group, and click **Save**.
+
+## Use
+
+- **Send:** click a person, type, press Enter. Shift+Enter starts a new line.
+- **Reply:** point at a message and click the arrow next to it.
+- **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group.
+- **Files and pictures:** use the paperclip, drop files on the chat, or paste a picture with Ctrl+V.
+- **Ticks:** one = waiting, two grey = arrived, two blue = read. People on the original IP Messenger always stay grey.
+- **Closing the window** keeps the app running near the clock. To stop it, right-click its icon there and choose **Exit**.
+
+## Update
+
+1. Right-click the app's icon near the clock and choose **Exit**.
+2. Download the new `IPMessenger.exe` and replace the old file, in the same folder.
+3. Open it again.
+
+Your messages, pictures and settings stay. They are in `Documents\IP Messenger`, not in the `.exe`.
+To see which version you have, right-click the `.exe`, then **Properties**, **Details**.
+
+## For developers
+
+Needs the .NET 10 SDK. Run the checks with `dotnet run --project Check`.
+
+To release a new version, for example 1.1.0, commit and push the change, then:
+
+```powershell
+dotnet publish IPMessenger -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=1.1.0 -o "publish\For colleagues"
+gh release create v1.1.0 "publish\For colleagues\IPMessenger.exe" --title "IP Messenger 1.1.0" --notes "What is new"
+```
