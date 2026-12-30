@@ -282,6 +282,7 @@ using (var raw = new UdpClient(any))
     s.Tidy();
     Check("settings are cleaned before use", s is { Name: "A B", Group: "", AwayAfterMinutes: 0, AutoSaveMB: 1, AutoSave: false, Hotkey: "", ExtraAddresses: ["192.168.5.255"], AwayMessages: ["x", { Length: 200 }] } && Path.IsPathFullyQualified(s.SaveFolder));
     var mine = History.PathFor(24253).Replace("history", "settings").Replace(".jsonl", ".json");
+    var copy = Path.ChangeExtension(mine, ".backup.json");
     try
     {
         var start = Settings.Load(24253); // its own entry, never the one of the real app
@@ -295,9 +296,33 @@ using (var raw = new UdpClient(any))
         t.Save();
         Check("settings survive a restart", Settings.Load(24253) is { Name: "ஜெகன்", PopUp: false, AwayMessages: ["சாப்பாடு"] });
         File.WriteAllText(mine, "{ damaged");
-        Check("damaged settings file means standard settings", Settings.Load(24253) is { PopUp: true });
+        Check("damaged settings file: the copy is used", Settings.Load(24253) is { Name: "ஜெகன்", PopUp: false });
+        File.WriteAllText(copy, "{ damaged");
+        Check("both damaged: standard settings, and the files are left alone", Settings.Load(24253) is { PopUp: true } && File.ReadAllText(mine) == "{ damaged");
+        File.Delete(copy);
+        File.WriteAllText(mine, """{ "Name": "Old version", "Group": "Stores", "SomethingOld": 1 }""");
+        var before = File.ReadAllText(mine);
+        Check("settings of an older version are kept as they are", Settings.Load(24253) is { Name: "Old version", Group: "Stores" } && File.ReadAllText(mine) == before && File.ReadAllText(copy) == before);
+        File.Delete(mine); File.Delete(copy);
+        Settings.Load(24253);
+        Check("the first start saves the settings", File.Exists(mine) && File.Exists(copy));
+
+        const string Root = @"Software\IPMessengerCheck";
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Root + @"\IPMsgEng"))
+            {
+                k.SetValue("NickNameStr", "Meena"); k.SetValue("GroupNameStr", "Stores");
+                foreach (var (n, v) in new[] { ("NoBeep", 1), ("NoPopup", 1), ("SecretCheck", 1), ("OpenCheck", 0), ("LogCheck", 0) }) k.SetValue(n, v);
+                using var l = k.CreateSubKey("BroadCast"); l.SetValue("0", "192.168.5.255");
+            }
+            var o = Settings.Original(Root);
+            Check("first start takes over the original's settings", o is { Name: "Meena", Group: "Stores", Sound: false, PopUp: false, Seal: true, TellOpened: false, KeepHistory: false, ExtraAddresses: ["192.168.5.255"], AwayMessages.Length: 6 });
+            Check("without the original: standard settings", Settings.Original(Root + "None") is { Sound: true, PopUp: true, Seal: false, KeepHistory: true });
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Root, false); }
     }
-    finally { File.Delete(mine); }
+    finally { File.Delete(mine); File.Delete(copy); }
 }
 
 // --- History

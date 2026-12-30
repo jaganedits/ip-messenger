@@ -48,37 +48,68 @@ public class Settings
 
     static string PathFor(int port) => Path.ChangeExtension(History.PathFor(port).Replace("history", "settings"), ".json");
 
-    /// <summary>A missing or damaged file means the standard settings.</summary>
+    /// <summary>A second copy, used if the first file is damaged.</summary>
+    static string CopyFor(int port) => Path.ChangeExtension(PathFor(port), ".backup.json");
+
     public static Settings Load(int port)
     {
-        Settings? s = null;
-        try { s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathFor(port))); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-        s ??= Original();
+        var (path, copy) = (PathFor(port), CopyFor(port));
+        var saved = Read(path);
+        var first = !File.Exists(path) && !File.Exists(copy);
+        var s = saved ?? Read(copy) ?? Original();
         s.Port = port;
         s.Tidy();
+        try
+        {
+            if (first) s.Save(); // so they stay when the original is removed
+            else if (saved is not null && !File.Exists(copy)) File.Copy(path, copy);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return s;
     }
 
-    /// <summary>The standard settings, with the name and group from the original IP Messenger if it was used here.</summary>
-    static Settings Original()
+    static Settings? Read(string path)
+    {
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>The standard settings, with what was set in the original IP Messenger if it was used here.</summary>
+    public static Settings Original(string root = @"Software\HSTools")
     {
         var s = new Settings();
         foreach (var name in new[] { "IPMsgEng", "IPMsg" })
         {
-            using var k = Registry.CurrentUser.OpenSubKey($@"Software\HSTools\{name}");
+            using var k = Registry.CurrentUser.OpenSubKey($@"{root}\{name}");
             if (k?.GetValue("NickNameStr") is not string { Length: > 0 } nick) continue;
+            bool On(string value, bool standard) => k.GetValue(value) is int i ? i != 0 : standard;
+            string[] Texts(string list, string start)
+            {
+                using var l = k.OpenSubKey(list);
+                return l is null ? [] : [.. l.GetValueNames().Where(n => n.StartsWith(start)).Select(n => l.GetValue(n)).OfType<string>()];
+            }
             (s.Name, s.Group) = (nick, k.GetValue("GroupNameStr") as string ?? "");
+            s.Sound = !On("NoBeep", !s.Sound);
+            s.SoundFile = k.GetValue("SoundFile") as string ?? "";
+            s.PopUp = !On("NoPopup", !s.PopUp);
+            s.Seal = On("SecretCheck", s.Seal);
+            s.TellOpened = On("OpenCheck", s.TellOpened);
+            s.KeepHistory = On("LogCheck", s.KeepHistory);
+            s.ExtraAddresses = Texts("BroadCast", "");
+            if (Texts("AbsenceStr", "AbsenceStr") is { Length: > 0 } away) s.AwayMessages = away;
             break;
         }
         return s;
     }
 
+    /// <summary>One file after the other, so there is always a whole one.</summary>
     public void Save()
     {
         Tidy();
         Directory.CreateDirectory(Path.GetDirectoryName(PathFor(Port))!);
-        File.WriteAllText(PathFor(Port), JsonSerializer.Serialize(this, Json));
+        var text = JsonSerializer.Serialize(this, Json);
+        File.WriteAllText(PathFor(Port), text);
+        File.WriteAllText(CopyFor(Port), text);
     }
 
     public void Tidy()
