@@ -260,9 +260,9 @@ public sealed partial class LanClient : IDisposable
                 OnMessage(p, from);
                 break;
             case Cmd.ReadMsg:
-                if (p.Has(Cmd.ReadCheck)) Reply(from, Cmd.AnsReadMsg, p.No.ToString());
                 if (uint.TryParse(p.Body, out var opened))
                     MessageOpened?.Invoke(peers.Values.FirstOrDefault(x => x.EndPoint.Equals(from)) ?? Identify(p, from), opened);
+                if (p.Has(Cmd.ReadCheck)) Reply(from, Cmd.AnsReadMsg, p.No.ToString());
                 break;
             case Cmd.ReleaseFiles:
                 if (uint.TryParse(p.Body, out var offer) && shares.TryGetValue(offer, out var share) && share.To.Key == Identify(p, from).Key)

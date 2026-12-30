@@ -10,7 +10,7 @@ public partial class PickPeopleWindow : Window
         InitializeComponent();
         Hint.Text = "Everyone you tick gets the message in their own chat. People who are offline get it when they are back."
             + (files ? " People whose app cannot receive files are not listed." : "");
-        List.ItemsSource = people.OrderBy(c => !c.Online).ThenBy(c => c.Peer.Group == "").ThenBy(c => c.Peer.Group).ThenBy(c => c.Name).ToList();
+        List.ItemsSource = people.OrderBy(c => !c.Online).ThenBy(c => c.GroupPlace).ThenBy(c => c.GroupKey).ThenBy(c => c.Name).ToList();
         foreach (var c in ticked.Where(List.Items.Contains)) List.SelectedItems.Add(c);
     }
 

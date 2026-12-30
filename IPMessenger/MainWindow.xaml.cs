@@ -208,10 +208,11 @@ public partial class MainWindow : Window
             Notify(null, "Hotkey not available", $"Another program already uses Ctrl+Alt+{settings.Hotkey}. Choose another letter in Settings.");
     }
 
-    /// <summary>Under their groups, people without one last. Those online come first, then by name.</summary>
+    /// <summary>Under their groups, our own first and people without one last. Those online come first, then by name.</summary>
     void ArrangePeople()
     {
         Conversation.ShowAddress = settings.ShowAddress;
+        Conversation.OwnGroup = settings.Group;
         using (peopleView.DeferRefresh())
         {
             peopleView.GroupDescriptions.Clear();
@@ -219,7 +220,7 @@ public partial class MainWindow : Window
             if (settings.ByGroup)
             {
                 peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.GroupName), null, StringComparison.CurrentCultureIgnoreCase));
-                peopleView.SortDescriptions.Add(new(nameof(Conversation.HasGroup), ListSortDirection.Descending));
+                peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupPlace), ListSortDirection.Ascending));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupKey), ListSortDirection.Ascending));
             }
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Online), ListSortDirection.Descending));
@@ -988,6 +989,8 @@ public class Conversation : INotifyPropertyChanged
     public string GroupName => HasGroup ? Peer.Group.Trim() : "No group";
     /// <summary>For sorting: "accounts" and "Accounts" are one group.</summary>
     public string GroupKey => GroupName.ToUpper();
+    public static string OwnGroup { get; set; } = "";
+    public int GroupPlace => !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
     public static bool ShowAddress { get; set; }
 
     /// <summary>Not a person, but a message being written to several.</summary>
