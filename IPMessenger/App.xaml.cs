@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -22,7 +23,14 @@ public partial class App : Application
         var port = e.Args.Length > 0 && ushort.TryParse(e.Args[0], out var p) && p > 0 ? p : LanClient.DefaultPort;
 
         // Started a second time: bring the running window back instead.
-        showWindow = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\IPMessenger-{port}", out var first);
+        bool first;
+        for (var tries = 60; ; tries--)
+        {
+            showWindow = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\IPMessenger-{port}", out first);
+            if (first || tries == 0 || !e.Args.Contains(Updates.AfterUpdate)) break;
+            showWindow.Dispose(); // the version before is still closing
+            Thread.Sleep(250);
+        }
         if (!first)
         {
             AllowSetForegroundWindow(-1);
@@ -30,6 +38,19 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        if (Updates.IsDownloaded)
+        {
+            showWindow.Dispose();
+            try { Updates.TakePlace(port); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                MessageBox.Show($"The new version could not be installed. You can open the app as before.\n\n{ex.Message}", "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            Shutdown();
+            return;
+        }
+        Updates.CleanUp();
 
         try
         {

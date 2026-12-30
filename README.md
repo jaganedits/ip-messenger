@@ -23,20 +23,24 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 ## Update
 
+The app tells you when there is a new version. You can also look yourself: click the gear icon, then **Check for updates**, then **Update**. The app closes and opens again by itself.
+
+Version 1.0.2 and older don't have this button. Update them by hand once:
+
 1. Right-click the app's icon near the clock and choose **Exit**.
 2. Download the new `IPMessenger.exe` and replace the old file, in the same folder.
 3. Open it again.
 
 Your messages, pictures and settings stay. They are in `Documents\IP Messenger`, not in the `.exe`.
-To see which version you have, right-click the `.exe`, then **Properties**, **Details**.
+Your version is shown in the settings, next to **Check for updates**.
 
 ## For developers
 
 Needs the .NET 10 SDK. Run the checks with `dotnet run --project Check`.
 
-To release a new version, for example 1.1.0, commit and push the change, then:
+To release a new version, for example 1.1.0, write it in `<Version>` in `IPMessenger.csproj`, commit and push the change, then run the commands below. The app compares that number with the release, and only accepts a file named `IPMessenger.exe`.
 
 ```powershell
-dotnet publish IPMessenger -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=1.1.0 -o "publish\For colleagues"
+dotnet publish IPMessenger -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "publish\For colleagues"
 gh release create v1.1.0 "publish\For colleagues\IPMessenger.exe" --title "IP Messenger 1.1.0" --notes "What is new"
 ```

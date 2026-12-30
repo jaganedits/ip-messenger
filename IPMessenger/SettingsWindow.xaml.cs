@@ -43,6 +43,9 @@ public partial class SettingsWindow : Window
         IdleBox.IsChecked = settings.AwayAfterMinutes > 0;
         MinutesBox.Text = (settings.AwayAfterMinutes > 0 ? settings.AwayAfterMinutes : 10).ToString();
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
+        UpdatesBox.IsChecked = settings.CheckUpdates;
+        ShowUpdate();
+        Closed += (_, _) => closed.Cancel();
     }
 
     void ShowPicture(byte[]? data)
@@ -113,24 +116,59 @@ public partial class SettingsWindow : Window
         Dispatcher.BeginInvoke(() => box.Focus()); // once the page is shown
     }
 
-    void Save_Click(object sender, RoutedEventArgs e)
+    /// <summary>The new version is ready, so the app has to close.</summary>
+    public bool Restart { get; private set; }
+    readonly CancellationTokenSource closed = new();
+
+    void ShowUpdate(string? note = null)
+    {
+        UpdateButton.Content = Updates.Found is { } r ? $"_Update to {r.Version}" : "Check for _updates";
+        UpdateNote.Text = note ?? (Updates.Found is null ? $"You have version {Updates.Current}."
+            : $"You have version {Updates.Current}. Updating saves these settings, then closes the app and opens it again.");
+        UpdateButton.IsEnabled = true;
+    }
+
+    async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            if (Updates.Found is not { } r)
+            {
+                UpdateNote.Text = "Looking…";
+                ShowUpdate(await Updates.FindAsync() is null ? $"You have version {Updates.Current}, the newest one." : null);
+                return;
+            }
+            await Updates.DownloadAsync(r, new Progress<int>(p => { if (!UpdateButton.IsEnabled) UpdateNote.Text = $"Downloading version {r.Version}: {p}%"; }), closed.Token);
+            if (!Store()) { ShowUpdate(); return; }
+            Restart = true;
+            DialogResult = true;
+        }
+        catch (OperationCanceledException) { } // the window was closed
+        catch (IOException ex) { Updates.Found = null; ShowUpdate(ex.Message); } // look again the next time
+    }
+
+    void Save_Click(object sender, RoutedEventArgs e) { if (Store()) DialogResult = true; }
+
+    /// <summary>False if something has to be corrected first.</summary>
+    bool Store()
     {
         var minutes = 0;
         if (IdleBox.IsChecked == true && (!int.TryParse(MinutesBox.Text, out minutes) || minutes is < 1 or > 600))
         {
             Wrong(3, MinutesBox, "Enter a number of minutes from 1 to 600.");
-            return;
+            return false;
         }
         if (HotkeyBox.IsChecked == true && LetterBox.Text is not [>= 'A' and <= 'Z'])
         {
             Wrong(0, LetterBox, "Enter one letter from A to Z for the hotkey.");
-            return;
+            return false;
         }
         string[] extra = [.. ExtraBox.Text.Split('\n').Select(a => a.Trim()).Where(a => a != "")];
         if (extra.FirstOrDefault(a => !Settings.IsAddress(a)) is { } wrong)
         {
             Wrong(4, ExtraBox, $"\"{wrong}\" is not an address. Use four numbers, for example 192.168.5.255.");
-            return;
+            return false;
         }
         var megabytes = settings.AutoSaveMB;
         if (AutoSaveBox.IsChecked == true)
@@ -138,7 +176,7 @@ public partial class SettingsWindow : Window
             if (!int.TryParse(MegabytesBox.Text, out megabytes) || megabytes is < 1 or > 10_000)
             {
                 Wrong(2, MegabytesBox, "Enter a size from 1 to 10000 MB.");
-                return;
+                return false;
             }
             try
             {
@@ -148,7 +186,7 @@ public partial class SettingsWindow : Window
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 Wrong(2, FolderBox, $"This folder cannot be used.\n\n{ex.Message}");
-                return;
+                return false;
             }
             settings.SaveFolder = FolderBox.Text;
         }
@@ -164,6 +202,7 @@ public partial class SettingsWindow : Window
         settings.TellOpened = OpenedBox.IsChecked == true;
         settings.AwayWhenLocked = LockBox.IsChecked == true;
         settings.ExtraAddresses = extra;
+        settings.CheckUpdates = UpdatesBox.IsChecked == true;
         settings.KeepHistory = KeepBox.IsChecked == true;
         settings.Name = NameBox.Text;
         settings.Group = GroupBox.Text;
@@ -181,6 +220,6 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show(this, $"The settings work now but could not be saved for next time.\n\n{ex.Message}", Title);
         }
-        DialogResult = true;
+        return true;
     }
 }

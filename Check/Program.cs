@@ -244,6 +244,30 @@ using (var raw = new UdpClient(any))
     Check("time as am and pm", some[0].Clock == "10:03 pm" && some[3].Clock == "12:03 am");
 }
 
+// --- Updates
+{
+    string Answer(string tag, string digest) => $$"""{ "tag_name": "{{tag}}", "assets": [{ "name": "IPMessenger.exe", "digest": {{digest}}, "browser_download_url": "https://example.com/x" }] }""";
+    bool Refused(string json) { try { Updates.Read(json, new(1, 0, 3)); return false; } catch (IOException) { return true; } }
+    Check("a newer version is found", Updates.Read(Answer("v1.0.10", "\"sha256:ab\""), new(1, 0, 3)) == new Release(new(1, 0, 10), "https://example.com/x", "ab"));
+    Check("the same or an older version is not offered", Updates.Read(Answer("v1.0.3", "\"sha256:ab\""), new(1, 0, 3)) is null && Updates.Read(Answer("v1.0.2", "null"), new(1, 0, 3)) is null);
+    Check("answers without version, file or checksum are refused", Refused("<html>") && Refused("{}") && Refused(Answer("new", "null")) && Refused(Answer("v2.0.0", "null")) && Refused("""{ "tag_name": "v2.0.0", "assets": [] }"""));
+
+    using var web = new HttpListener { Prefixes = { "http://localhost:24254/" } };
+    web.Start();
+    byte[] program = [.. Enumerable.Range(0, 300_000).Select(i => (byte)i)];
+    _ = Task.Run(async () => { while (true) { var x = await web.GetContextAsync(); if (x.Request.RawUrl != "/x") x.Response.StatusCode = 404; else await x.Response.OutputStream.WriteAsync(program); x.Response.Close(); } });
+    var to = Path.GetTempFileName();
+    async Task<bool> Fetch(string url, string sum)
+    {
+        try { await Updates.DownloadAsync(new(new(2, 0, 0), url, sum), to, new Progress<int>(), default); return true; }
+        catch (IOException) { return false; }
+    }
+    var right = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(program)).ToLowerInvariant();
+    Check("a new version is downloaded whole", await Fetch("http://localhost:24254/x", right) && File.ReadAllBytes(to).SequenceEqual(program));
+    Check("a damaged download is refused and removed", !await Fetch("http://localhost:24254/x", "00" + right[2..]) && !File.Exists(to));
+    Check("a failed download is reported", !await Fetch("http://localhost:24254/none", right) && !File.Exists(to));
+}
+
 // --- Links
 {
     string Found(string text) => string.Join(" ", Links.Split(text).Where(p => p.Link is not null).Select(p => p.Link!.OriginalString));

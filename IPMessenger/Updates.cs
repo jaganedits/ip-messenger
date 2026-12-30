@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace IPMessenger;
+
+/// <summary>A newer version on GitHub. The checksum comes from there too.</summary>
+public record Release(Version Version, string Url, string Sha256);
+
+/// <summary>
+/// Finds and installs new versions. The running file is never touched: the new one is saved next to it, started,
+/// waits until this app has closed, copies itself over the old file and starts that.
+/// </summary>
+public static class Updates
+{
+    const string Latest = "https://api.github.com/repos/jaganedits/ip-messenger/releases/latest";
+    /// <summary>Tells a new version to wait until the one before has closed.</summary>
+    public const string AfterUpdate = "updated";
+
+    static readonly HttpClient web = new() { DefaultRequestHeaders = { { "User-Agent", "IPMessenger" } } };
+
+    public static Version Current { get; } = typeof(Updates).Assembly.GetName().Version is { } v ? new(v.Major, v.Minor, v.Build) : new(0, 0, 0);
+    /// <summary>Found earlier, not installed yet.</summary>
+    public static Release? Found { get; set; }
+
+    static string Target => Environment.ProcessPath!;
+    static string Downloaded => Path.ChangeExtension(Target, ".new.exe");
+
+    /// <summary>Null if there is nothing newer.</summary>
+    /// <exception cref="IOException">GitHub cannot be reached or gave an unusable answer.</exception>
+    public static async Task<Release?> FindAsync()
+    {
+        try
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            return Found = Read(await web.GetStringAsync(Latest, stop.Token), Current);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { throw new IOException("GitHub cannot be reached. Check the internet connection.", e); }
+    }
+
+    /// <summary>GitHub's answer about the newest release.</summary>
+    public static Release? Read(string json, Version current)
+    {
+        try
+        {
+            var r = JsonDocument.Parse(json).RootElement;
+            if (!Version.TryParse(r.GetProperty("tag_name").GetString()?.TrimStart('v'), out var version)) throw new IOException("The answer from GitHub has no version.");
+            if (version <= current) return null;
+            var file = r.GetProperty("assets").EnumerateArray().First(a => a.GetProperty("name").GetString() == "IPMessenger.exe");
+            return file.GetProperty("digest").GetString() is ['s', 'h', 'a', '2', '5', '6', ':', .. var sum]
+                ? new(version, file.GetProperty("browser_download_url").GetString()!, sum)
+                : throw new IOException("The new version cannot be verified.");
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { throw new IOException("The answer from GitHub cannot be used.", e); }
+    }
+
+    public static Task DownloadAsync(Release r, IProgress<int> percent, CancellationToken stop) => DownloadAsync(r, Downloaded, percent, stop);
+
+    /// <exception cref="IOException">Nothing is left behind.</exception>
+    public static async Task DownloadAsync(Release r, string to, IProgress<int> percent, CancellationToken stop)
+    {
+        try
+        {
+            using var answer = await web.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, stop);
+            answer.EnsureSuccessStatusCode();
+            var size = answer.Content.Headers.ContentLength ?? 0;
+            using var sum = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using (var from = await answer.Content.ReadAsStreamAsync(stop))
+            await using (var file = File.Create(to))
+            {
+                var part = new byte[1 << 17];
+                for (int n; (n = await from.ReadAsync(part, stop)) > 0;)
+                {
+                    sum.AppendData(part, 0, n);
+                    await file.WriteAsync(part.AsMemory(0, n), stop);
+                    if (size > 0) percent.Report((int)(file.Length * 100 / size));
+                }
+            }
+            if (!Convert.ToHexString(sum.GetHashAndReset()).Equals(r.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("The download was damaged. Try again.");
+        }
+        catch (Exception e)
+        {
+            Remove(to);
+            if (e is HttpRequestException) throw new IOException("The download stopped. Check the internet connection and try again.", e);
+            if (e is UnauthorizedAccessException) throw new IOException($"The new version cannot be saved in {Path.GetDirectoryName(to)}.", e);
+            throw;
+        }
+    }
+
+    /// <summary>To call when this app is closing.</summary>
+    public static void StartDownloaded(int port) => Process.Start(Downloaded, [$"{port}", AfterUpdate]);
+
+    /// <summary>True for a new version that is not in its place yet.</summary>
+    public static bool IsDownloaded => Target.EndsWith(".new.exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Takes the place of the old version, which has closed, and starts from there.</summary>
+    public static void TakePlace(int port)
+    {
+        var place = Target[..^".new.exe".Length] + ".exe";
+        var copy = place + ".tmp"; // so there is always a whole file, even if the power fails now
+        File.Copy(Target, copy, overwrite: true);
+        for (var tries = 40; ; tries--)
+            try { File.Move(copy, place, overwrite: true); break; }
+            catch (Exception e) when (tries > 0 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(250); } // Windows lets go of it a little later
+        Process.Start(place, [$"{port}", AfterUpdate]);
+    }
+
+    public static async void CleanUp()
+    {
+        for (var i = 0; i < 5 && File.Exists(Downloaded); i++)
+        {
+            Remove(Downloaded);
+            await Task.Delay(2000);
+        }
+    }
+
+    static void Remove(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}

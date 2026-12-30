@@ -30,10 +30,11 @@ public partial class MainWindow : Window
     readonly ObservableCollection<Conversation> people = [];
     readonly ListCollectionView peopleView;
     readonly DispatcherTimer retryTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromMinutes(1) }; // later once a day
     string saveFolder;
 
     Conversation? notified;
-    bool exiting, windowsClosing, toldAboutTray, historyFailed, awayByItself, locked;
+    bool restart, aboutUpdate, exiting, windowsClosing, toldAboutTray, historyFailed, awayByItself, locked;
 
     public MainWindow(LanClient client, History history, Settings settings)
     {
@@ -76,6 +77,7 @@ public partial class MainWindow : Window
         tray.BalloonTipClicked += (_, _) =>
         {
             BringBack();
+            if (aboutUpdate) OpenSettings();
             if (notified is not null) Select(notified);
         };
 
@@ -123,7 +125,9 @@ public partial class MainWindow : Window
                     Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
             exiting = !e.Cancel;
         };
-        Closed += (_, _) => { tray.Dispose(); client.Dispose(); Application.Current.Shutdown(); }; // pop-ups may still be open
+        Closed += (_, _) => { tray.Dispose(); client.Dispose(); if (restart) StartNew(); Application.Current.Shutdown(); }; // pop-ups may still be open
+        updateTimer.Tick += (_, _) => LookForUpdate();
+        updateTimer.Start();
         Activated += (_, _) =>
         {
             Seen();
@@ -259,7 +263,8 @@ public partial class MainWindow : Window
         // "accounts" and "Accounts" are one group: show it as most people write it.
         var groups = people.Where(c => c.HasGroup).GroupBy(c => c.GroupKey).OrderBy(g => g.Key)
             .Select(g => g.GroupBy(c => c.GroupName).MaxBy(n => n.Count())!.Key);
-        if (new SettingsWindow(settings, groups, BringInAsync) { Owner = this }.ShowDialog() != true) return;
+        var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this };
+        if (window.ShowDialog() != true) return;
         client.Picture = settings.Picture;
         ShowStatuses();
         ArrangePeople();
@@ -269,6 +274,33 @@ public partial class MainWindow : Window
         client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
         if (client.Extra.Length > 0) client.Announce();
         client.SetProfile(settings.Name, settings.Group, IsAway ? (string)StatusBox.SelectedItem : null);
+        if (!window.Restart) return;
+        if ((Input.Text.Trim() != "" || people.Append(several).Any(c => c.Attached.Count > 0))
+            && MessageBox.Show(this, "You wrote something that is not sent yet. It is lost if the app closes now.\n\nUpdate anyway?", Title,
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        restart = exiting = true;
+        Close();
+        restart = false; // still here: the user chose not to close
+    }
+
+    void StartNew()
+    {
+        try { Updates.StartDownloaded(settings.Port); }
+        catch (Win32Exception ex) { MessageBox.Show($"The new version could not be started. You can open the app as before.\n\n{ex.Message}", Title); }
+    }
+
+    /// <summary>Once a day. Says nothing if there is no internet.</summary>
+    async void LookForUpdate()
+    {
+        updateTimer.Interval = TimeSpan.FromDays(1);
+        if (!settings.CheckUpdates) return;
+        try
+        {
+            if (await Updates.FindAsync() is not { } r) return;
+            Notify(null, $"Version {r.Version} is available", "Click here to update.");
+            aboutUpdate = true;
+        }
+        catch (IOException) { }
     }
 
     /// <summary>Adds the messages of the original IP Messenger. Returns what happened, to show.</summary>
@@ -347,7 +379,7 @@ public partial class MainWindow : Window
 
     void Notify(Conversation? about, string title, string text)
     {
-        notified = about;
+        (notified, aboutUpdate) = (about, false);
         tray.ShowBalloonTip(5000, Short(title, 60), Short(text, 200), Forms.ToolTipIcon.None); // Windows allows 63 and 255
         static string Short(string s, int max) => s.Length <= max ? s : s[..max] + "…";
     }

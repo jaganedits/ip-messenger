@@ -27,6 +27,8 @@ public class Settings
     public bool ListOffline { get; set; }
     public bool ShowAddress { get; set; }
     public bool KeepHistory { get; set; } = true;
+    /// <summary>Look for a new version once a day.</summary>
+    public bool CheckUpdates { get; set; } = true;
     public bool AwayWhenLocked { get; set; }
     /// <summary>Ctrl+Alt+this letter opens the window. Empty = no hotkey.</summary>
     public string Hotkey { get; set; } = "";
