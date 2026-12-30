@@ -1,0 +1,82 @@
+<Window x:Class="IPMessenger.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:IPMessenger"
+        Title="History" Width="620" Height="620" MinWidth="380" MinHeight="300" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FocusManager.FocusedElement="{Binding ElementName=Words}">
+    <DockPanel Margin="16,4,16,16">
+        <DockPanel DockPanel.Dock="Top">
+            <ComboBox x:Name="People" DockPanel.Dock="Right" Width="200" Margin="8,0,0,0" AutomationProperties.Name="Whose messages"
+                      SelectionChanged="People_SelectionChanged" />
+            <TextBox x:Name="Words" AutomationProperties.Name="Words to find" TextChanged="Words_TextChanged"
+                     ToolTip="Search by words, file names or people" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,8">
+            <Button x:Name="Older" DockPanel.Dock="Right" Content="Show ol_der" Click="Older_Click" />
+            <TextBlock x:Name="Hint" FontSize="12" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Click="Close_Click" Margin="8,0,0,0" MinWidth="80" />
+            <Button DockPanel.Dock="Right" Content="_Open chat" Click="Open_Click" />
+            <Button DockPanel.Dock="Left" Content="_Copy text" Click="Copy_Click" />
+        </DockPanel>
+        <ListBox x:Name="Results" Background="{DynamicResource Paper}" AutomationProperties.Name="Messages found" HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="Open_Click">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="10,0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <!-- Looks like the chat in the main window. -->
+                <DataTemplate>
+                    <StackPanel DataContext="{Binding Line}" Style="{StaticResource Row}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Day}" Focusable="False" />
+                        <ContentControl>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl" BasedOn="{StaticResource Bubble}">
+                                    <Setter Property="HorizontalAlignment" Value="Left" />
+                                    <Setter Property="Margin" Value="0,0,40,0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Mine, Mode=OneWay}" Value="True">
+                                            <Setter Property="HorizontalAlignment" Value="Right" />
+                                            <Setter Property="Margin" Value="40,0,0,0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Who, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding HasWho, Mode=OneWay, Converter={StaticResource Show}}" />
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Quote}" Focusable="False" />
+                                <TextBlock Text="Sealed message" Visibility="{Binding Hidden, Mode=OneWay, Converter={StaticResource Show}}" />
+                                <ItemsControl ItemsSource="{Binding ShownFiles, Mode=OneWay}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Button Click="Picture_Click" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
+                                                        AutomationProperties.Name="Picture, open in full size"
+                                                        Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
+                                                    <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />
+                                                </Button>
+                                                <TextBlock Text="{Binding Label, Mode=OneWay}" Visibility="{Binding HasRow, Mode=OneWay, Converter={StaticResource Show}}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <l:TextAndTime>
+                                    <TextBlock l:Links.Text="{Binding Body, Mode=OneWay}" TextWrapping="Wrap"
+                                               Visibility="{Binding HasText, Mode=OneWay, Converter={StaticResource Show}}" />
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Time}" Focusable="False" />
+                                </l:TextAndTime>
+                            </StackPanel>
+                        </ContentControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

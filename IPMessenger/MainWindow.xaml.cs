@@ -1,0 +1,1145 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+
+namespace IPMessenger;
+
+public partial class MainWindow : Window
+{
+    const int DaysShown = 7, LinesShown = 200; // a chat starts with these, older messages are in the History window
+
+    readonly LanClient client;
+    readonly History history;
+    readonly Settings settings;
+    readonly string pictures;
+    readonly Dictionary<Conversation, PopUpWindow> popUps = [];
+    readonly DispatcherTimer idleTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    readonly Forms.ToolStripMenuItem awayItem = new("Away");
+    readonly Forms.NotifyIcon tray;
+    readonly ObservableCollection<Conversation> people = [];
+    readonly ListCollectionView peopleView;
+    readonly DispatcherTimer retryTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    string saveFolder;
+
+    Conversation? notified;
+    bool exiting, windowsClosing, toldAboutTray, historyFailed, awayByItself, locked;
+
+    public MainWindow(LanClient client, History history, Settings settings)
+    {
+        InitializeComponent();
+        this.client = client;
+        this.history = history;
+        this.settings = settings;
+        pictures = Pictures.FolderFor(settings.Port);
+        saveFolder = settings.SaveFolder;
+        LoadHistory();
+        peopleView = new(people) { Filter = o => o is Conversation c && (// Those selected stay in sight, so nobody gets or misses a message unnoticed.
+            PeopleList.SelectedItems.Contains(c) || (FindBox.Text.Trim() != "" ? c.Matches(FindBox.Text)
+                : settings.ListOffline || c.Online || c.HasUnread || c.Opened || c.Lines.Any(l => l.IsWaiting))) };
+        // People move by themselves when they come, go or change their group.
+        foreach (var live in new[] { peopleView.LiveGroupingProperties, peopleView.LiveSortingProperties, peopleView.LiveFilteringProperties })
+            foreach (var name in new[] { nameof(Conversation.GroupName), nameof(Conversation.GroupKey), nameof(Conversation.Online), nameof(Conversation.Name) }) live.Add(name);
+        peopleView.LiveFilteringProperties.Add(nameof(Conversation.HasUnread));
+        peopleView.LiveFilteringProperties.Add(nameof(Conversation.Opened));
+        (peopleView.IsLiveGrouping, peopleView.IsLiveSorting, peopleView.IsLiveFiltering) = (true, true, true);
+        ArrangePeople();
+        PeopleList.ItemsSource = peopleView;
+        SealBox.IsChecked = settings.Seal;
+        client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
+        ShowStatuses();
+
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Open", null, (_, _) => BringBack());
+        awayItem.Click += (_, _) => StatusBox.SelectedIndex = IsAway ? 0 : 1;
+        menu.Items.Add(awayItem);
+        menu.Items.Add("Settings", null, (_, _) => { BringBack(); OpenSettings(); });
+        menu.Items.Add("Exit", null, (_, _) => { exiting = true; Close(); });
+        tray = new()
+        {
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Text = Title,
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) BringBack(); };
+        tray.BalloonTipClicked += (_, _) =>
+        {
+            BringBack();
+            if (notified is not null) Select(notified);
+        };
+
+        client.PeerOnline += p =>
+        {
+            var c = Find(p);
+            SetPeer(c, p, online: true);
+            foreach (var l in c.Lines.Where(l => l.OwesNotice).ToList()) TellOpened(c, l);
+            SendWaiting(c);
+        };
+        client.MessageOpened += OnOpened;
+        client.PictureReceived += (p, data) => Find(p).Picture = Pictures.Face(data);
+        client.Picture = settings.Picture;
+        client.PeerOffline += OnOffline;
+        client.MessageReceived += OnMessage;
+        client.AutoReplyReceived += OnAutoReply;
+        client.MessageUnreadable += p => OnMessage(p, new(0, "A message arrived but could not be verified, so it is not shown. Ask them to send it again.", true, [], false, false));
+
+        idleTimer.Tick += (_, _) => AwayWhenIdle();
+        idleTimer.Start();
+        // Someone who seems online but did not answer.
+        retryTimer.Tick += (_, _) => { foreach (var c in people.Where(c => c.Online).ToList()) { SendWaiting(c); TellRead(c); } };
+        retryTimer.Start();
+        SystemEvents.SessionSwitch += (_, e) => Dispatcher.BeginInvoke(() =>
+        {
+            if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionUnlock) OnLock(e.Reason == SessionSwitchReason.SessionLock);
+        });
+        // The theme's own colours come first.
+        Loaded += (_, _) => Look.Apply();
+        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, Look.Apply);
+        Application.Current.SessionEnding += (_, _) => windowsClosing = true;
+        Closing += (_, e) =>
+        {
+            if (windowsClosing) return;
+            if (!exiting)
+            {
+                e.Cancel = true;
+                Hide();
+                if (!toldAboutTray) Notify(null, "IP Messenger is still running", "You will keep receiving messages. To close it, right-click this icon and choose Exit.");
+                toldAboutTray = true;
+                return;
+            }
+            if (client.WaitingFiles is > 0 and var n)
+                e.Cancel = MessageBox.Show(this, $"{n} attached file(s) have not been saved by the other person yet. If you close now, they can no longer get them.\n\nClose anyway?",
+                    Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+            exiting = !e.Cancel;
+        };
+        Closed += (_, _) => { tray.Dispose(); client.Dispose(); Application.Current.Shutdown(); }; // pop-ups may still be open
+        Activated += (_, _) =>
+        {
+            Seen();
+            foreach (var c in people) c.Refresh(); // the app can run for days, so "Today" may be over
+        };
+    }
+
+    /// <summary>Joins the network. The window may stay hidden in the tray.</summary>
+    public async void Start()
+    {
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook((nint _, int message, nint _, nint _, ref bool _) =>
+        {
+            if (message == Desktop.HotkeyMessage) BringBack();
+            return 0;
+        });
+        SetHotkey();
+        try { await client.RunAsync(); }
+        catch (Exception ex) { MessageBox.Show(this, $"The network connection stopped: {ex.Message}", Title); }
+    }
+
+    /// <summary>The open chat. With several people selected, a stand-in that holds what is written to all of them.</summary>
+    Conversation? Current => PeopleList.SelectedItems.Count > 1 ? several : PeopleList.SelectedItem as Conversation;
+    Conversation several = Conversation.ForSeveral();
+    bool choosing, listIsStale;
+
+    List<Conversation> Chosen => [.. PeopleList.SelectedItems.Cast<Conversation>().Where(c => !client.IsMe(c.Peer))];
+
+    void Seen()
+    {
+        if (Current is not { } c || !IsActive) return; // the user is not looking
+        ReadAll(c);
+        if (popUps.TryGetValue(c, out var w)) w.Close();
+    }
+
+    void ReadAll(Conversation c)
+    {
+        if (c.LastNo != 0) (c.OwesRead, c.LastNo) = (c.LastNo, 0);
+        c.MarkRead();
+        TellRead(c);
+    }
+
+    /// <summary>One notice for all messages so far. Tried again later if they can't be reached.</summary>
+    async void TellRead(Conversation c)
+    {
+        if (c.OwesRead == 0 || !c.Online || !client.RunsThisApp(c.Peer)) return;
+        var no = c.OwesRead;
+        c.OwesRead = 0; // not twice at the same time
+        if (!await client.TellOpenedAsync(c.Peer, no) && c.OwesRead == 0) c.OwesRead = no;
+    }
+
+    // --- Status and settings
+
+    bool IsAway => StatusBox.SelectedIndex > 0;
+
+    void ShowStatuses()
+    {
+        var now = StatusBox.SelectedItem;
+        StatusBox.ItemsSource = settings.AwayMessages.Prepend("Available").ToArray();
+        StatusBox.SelectedItem = now;
+        if (StatusBox.SelectedIndex < 0) StatusBox.SelectedIndex = 0;
+    }
+
+    void Status_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (StatusBox.SelectedIndex < 0) return; // the list is being replaced
+        awayByItself = false; // chosen by hand, unless AwayWhenIdle says otherwise
+        awayItem.Checked = IsAway;
+        client.SetProfile(settings.Name, settings.Group, IsAway ? (string)StatusBox.SelectedItem : null);
+    }
+
+    void OnLock(bool now)
+    {
+        locked = now; // after unlocking, AwayWhenIdle ends an Away that was not chosen by hand
+        if (!now || !settings.AwayWhenLocked || IsAway) return;
+        StatusBox.SelectedIndex = 1;
+        awayByItself = true;
+    }
+
+    void SetHotkey()
+    {
+        if (!Desktop.SetHotkey(new WindowInteropHelper(this).Handle, settings.Hotkey))
+            Notify(null, "Hotkey not available", $"Another program already uses Ctrl+Alt+{settings.Hotkey}. Choose another letter in Settings.");
+    }
+
+    /// <summary>Under their groups, people without one last. Those online come first, then by name.</summary>
+    void ArrangePeople()
+    {
+        Conversation.ShowAddress = settings.ShowAddress;
+        using (peopleView.DeferRefresh())
+        {
+            peopleView.GroupDescriptions.Clear();
+            peopleView.SortDescriptions.Clear();
+            if (settings.ByGroup)
+            {
+                peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.GroupName), null, StringComparison.CurrentCultureIgnoreCase));
+                peopleView.SortDescriptions.Add(new(nameof(Conversation.HasGroup), ListSortDirection.Descending));
+                peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupKey), ListSortDirection.Ascending));
+            }
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.Online), ListSortDirection.Descending));
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.Name), ListSortDirection.Ascending));
+        }
+    }
+
+    void Select(Conversation c)
+    {
+        c.Opened = true; // listed while the chat is open, even when offline people are not
+        if (!peopleView.Contains(c))
+        {
+            FindBox.Clear();
+            peopleView.Refresh();
+        }
+        PeopleList.SelectedItem = c;
+    }
+
+    void AwayWhenIdle()
+    {
+        if (locked) return;
+        if (settings.AwayAfterMinutes > 0 && !IsAway && Desktop.Idle >= TimeSpan.FromMinutes(settings.AwayAfterMinutes))
+        {
+            StatusBox.SelectedIndex = 1;
+            awayByItself = true;
+        }
+        else if (awayByItself && Desktop.Idle < TimeSpan.FromSeconds(10))
+            StatusBox.SelectedIndex = 0;
+    }
+
+    void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    void OpenSettings()
+    {
+        if (OwnedWindows.Cast<Window>().FirstOrDefault(w => w is not HistoryWindow) is { } open) { open.Activate(); return; }
+        // "accounts" and "Accounts" are one group: show it as most people write it.
+        var groups = people.Where(c => c.HasGroup).GroupBy(c => c.GroupKey).OrderBy(g => g.Key)
+            .Select(g => g.GroupBy(c => c.GroupName).MaxBy(n => n.Count())!.Key);
+        if (new SettingsWindow(settings, groups, BringInAsync) { Owner = this }.ShowDialog() != true) return;
+        client.Picture = settings.Picture;
+        ShowStatuses();
+        ArrangePeople();
+        Current?.Refresh();
+        SetHotkey();
+        SealBox.IsChecked = settings.Seal;
+        client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
+        if (client.Extra.Length > 0) client.Announce();
+        client.SetProfile(settings.Name, settings.Group, IsAway ? (string)StatusBox.SelectedItem : null);
+    }
+
+    /// <summary>Adds the messages of the original IP Messenger. Returns what happened, to show.</summary>
+    async Task<string> BringInAsync(string file)
+    {
+        List<HistoryEntry> added;
+        try { added = await Task.Run(() => OldHistory.Import(file, history, pictures)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"The old messages could not be copied. {ex.Message}"; }
+        if (added.Count == 0) return "There are no new messages to copy.";
+        foreach (var g in added.Select(Own).GroupBy(KeyOf))
+        {
+            var last = g.Last();
+            var c = Find(new Peer(last.User, last.Host, last.Nick, last.Group, new(System.Net.IPAddress.None, 0), true, true, false));
+            c.Merge(Recent(g).Select(Saved));
+        }
+        return $"{added.Count} messages with {added.Select(KeyOf).Distinct().Count()} people were added, from {added[0].Time:d MMM yyyy} to {added[^1].Time:d MMM yyyy}.";
+    }
+
+    /// <summary>Notes to ourselves from the original IP Messenger, where we had another key, belong to the same chat.</summary>
+    HistoryEntry Own(HistoryEntry e) => e.Host.Equals(client.Host, StringComparison.OrdinalIgnoreCase)
+        && Crypto.PlainName(e.User).Equals(Crypto.PlainName(client.User), StringComparison.OrdinalIgnoreCase)
+            ? e with { User = client.User, Host = client.Host, Nick = settings.Name } : e;
+
+    static string KeyOf(HistoryEntry e) => $"{e.User}\n{e.Host}".ToUpperInvariant();
+
+    void History_Click(object sender, RoutedEventArgs e) => ShowHistory(null);
+
+    void PersonHistory_Click(object sender, RoutedEventArgs e) => ShowHistory(Current?.Peer.Key);
+
+    void ShowHistory(string? only)
+    {
+        if (OwnedWindows.OfType<HistoryWindow>().FirstOrDefault() is { } open) open.Close(); // new messages may have arrived
+        List<HistoryEntry> all;
+        try { all = [.. history.Load().Select(Own)]; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The message history cannot be read.\n\n{ex.Message}", Title);
+            return;
+        }
+        new HistoryWindow(all, only, Saved, found =>
+        {
+            BringBack();
+            // Everyone in the history is in the list, unless they were removed when they went offline.
+            Select(Find(new Peer(found.User, found.Host, found.Nick, found.Group, new(System.Net.IPAddress.None, 0), true, true, false)));
+        }) { Owner = this }.Show();
+    }
+
+    Conversation Find(Peer p)
+    {
+        var c = people.FirstOrDefault(x => x.Peer.Key == p.Key);
+        if (c is null) people.Add(c = new Conversation(p, online: false));
+        return c;
+    }
+
+    void OnOffline(Peer p)
+    {
+        var c = Find(p);
+        if (c.Lines.Count == 0 && !PeopleList.SelectedItems.Contains(c)) people.Remove(c);
+        else SetPeer(c, p, online: false);
+    }
+
+    void SetPeer(Conversation c, Peer p, bool online)
+    {
+        c.SetPeer(p, online);
+        if (Current == several) { listIsStale = true; several.Choose(Chosen); }
+        PeopleHeader.Text = $"People ({people.Count(x => x.Online)})";
+    }
+
+    /// <summary>Shows the window again, from the tray or behind other windows.</summary>
+    public void BringBack()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+    }
+
+    void Notify(Conversation? about, string title, string text)
+    {
+        notified = about;
+        tray.ShowBalloonTip(5000, Short(title, 60), Short(text, 200), Forms.ToolTipIcon.None); // Windows allows 63 and 255
+        static string Short(string s, int max) => s.Length <= max ? s : s[..max] + "…";
+    }
+
+    void LoadHistory()
+    {
+        try
+        {
+            foreach (var g in history.Load().Select(Own).GroupBy(KeyOf))
+            {
+                var last = g.Last();
+                var c = new Conversation(new Peer(last.User, last.Host, last.Nick, last.Group ?? "", new(System.Net.IPAddress.None, 0), true, true, false), online: false);
+                foreach (var e in Recent(g))
+                {
+                    c.Add(e.Mine && e.Status == ChatLine.Waiting ? StillWaiting(c, e) : Saved(e));
+                }
+                people.Add(c);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { HistoryProblem(ex); }
+    }
+
+    /// <summary>The messages a chat starts with. Those that still wait to be sent or opened are there however old they are.</summary>
+    static IEnumerable<HistoryEntry> Recent(IEnumerable<HistoryEntry> all)
+    {
+        var list = all.ToList();
+        return list.Where((e, i) => i >= list.Count - LinesShown && e.Time >= DateTime.Today.AddDays(-DaysShown)
+            || (e.Mine ? e.Status == ChatLine.Waiting : e.Sealed && e.Opened == ""));
+    }
+
+    ChatLine Saved(HistoryEntry e)
+    {
+        var kept = (e.Pictures ?? []).Select(p => Path.Combine(pictures, Path.GetFileName(p))).ToLookup(File.Exists);
+        var gone = e.Files.Select(f => $"Attached: {f}").Concat(kept[false].Select(_ => "Attached: a picture that is no longer there"));
+        return new ChatLine(e.Mine, string.Join("\n", gone.Prepend(e.Text).Where(s => s != "")), [.. kept[true].Select(FileItem.Kept)])
+        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true };
+    }
+
+    /// <summary>A message that could not be sent before this app was closed.</summary>
+    ChatLine StillWaiting(Conversation c, HistoryEntry e)
+    {
+        try
+        {
+            FileItem[] files = [.. (e.Pictures ?? []).Select(p => FileItem.Offer(c.NextFileId++, Path.Combine(pictures, Path.GetFileName(p)), picture: true)),
+                .. (e.ToSend ?? []).Select(p => FileItem.Offer(c.NextFileId++, p))];
+            return new(true, e.Text, files) { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, ToSeveral = e.ToSeveral, Stored = true };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new(true, e.Shown, []) { Time = e.Time, Status = "Not sent: an attached file is no longer there" };
+        }
+    }
+
+    void Save(Conversation c, ChatLine line, bool mine)
+    {
+        // What is in the file already must stay right, or a sent message would be sent again.
+        if (!settings.KeepHistory && !line.Stored) return;
+        line.Stored = true;
+        var kept = line.Files.ToLookup(f => f.Picture && (!f.Incoming || f.State == FileState.Done));
+        try { history.Add(new(line.Time, c.Peer.User, c.Peer.Host, c.Peer.Nick, mine, line.Text, [.. kept[false].Select(f => f.Label)], line.Status,
+            mine || line.Sealed || line.Files.Any(f => f.Picture) ? line.No : 0, line.Sealed, line.Opened,
+            kept[true].Any() ? [.. kept[true].Select(f => Path.GetFileName(f.Path))] : null,
+            line.IsWaiting && kept[false].Any() ? [.. kept[false].Select(f => f.Path)] : null, line.ToSeveral, c.Peer.Group)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { HistoryProblem(ex); }
+    }
+
+    void HistoryProblem(Exception ex)
+    {
+        if (historyFailed) return;
+        historyFailed = true; // say it once, not for every message
+        Dispatcher.BeginInvoke(() => MessageBox.Show(this, $"Message history is not working, so messages may not be saved.\n\n{ex.Message}", Title));
+    }
+
+    void OnMessage(Peer from, Message m)
+    {
+        var c = Find(from);
+        var line = new ChatLine(false, m.Text, m.Files)
+        {
+            No = m.No, Sealed = m.Sealed,
+            Status = string.Join(" · ", new[] { m.ToSeveral ? "Sent to several people" : "", m.Encrypted ? "" : "Not encrypted" }.Where(s => s != ""))
+        };
+        c.Add(line);
+        Save(c, line, mine: false);
+        FetchPictures(c, line);
+        SaveFiles(c, line);
+        if (!m.Sealed) c.LastNo = m.No;
+        if (c != Current || !IsActive) c.AddUnread();
+        else ReadAll(c);
+        if (c == Current) Scroller.ScrollToEnd();
+        if (IsActive) return;
+        if (settings.PopUp && !settings.HideText && !IsAway && !Desktop.Presenting) PopUp(c, line);
+        else NotifyQuietly(c, line);
+    }
+
+    // --- Pictures
+
+    /// <summary>Pictures in the text come without asking, like in the original. Ten at most, as there.</summary>
+    async void FetchPictures(Conversation c, ChatLine line)
+    {
+        FileItem[] wanted = [.. line.Files.Where(f => f.FitsInText).Take(10)];
+        foreach (var f in wanted) await FetchPictureAsync(c, line, f);
+    }
+
+    async Task FetchPictureAsync(Conversation c, ChatLine line, FileItem f)
+    {
+        try { Directory.CreateDirectory(pictures); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { f.Fail($"Not saved. {ex.Message}"); return; }
+        var atEnd = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 1;
+        await client.DownloadAsync(c.Peer, f, pictures);
+        if (f.State != FileState.Done) return;
+        Save(c, line, mine: false);
+        if (c == Current && atEnd) _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, Scroller.ScrollToEnd);
+    }
+
+    void AddPicture(Conversation c, BitmapSource picture)
+    {
+        try { c.Attached.Add(FileItem.Offer(c.NextFileId++, Pictures.Save(pictures, picture), picture: true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Could not add the picture.\n\n{ex.Message}", Title);
+        }
+    }
+
+    /// <summary>Adds the copied picture. False if none was copied.</summary>
+    bool PastePicture(Conversation c)
+    {
+        try
+        {
+            if (Clipboard.ContainsText() || Clipboard.GetDataObject() is not { } data || Pictures.From(data) is not { } picture) return false;
+            AddPicture(c, picture);
+            return true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { return false; } // another program is using the clipboard
+    }
+
+    /// <summary>Lets Windows' own snipping tool take the picture, then picks it up from the clipboard.</summary>
+    async void Capture_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } c) return;
+        var copies = Desktop.CopyCount();
+        WindowState = WindowState.Minimized; // out of the way
+        await Task.Delay(400);
+        var before = Desktop.Foreground();
+        try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); }
+        catch (Win32Exception ex)
+        {
+            BringBack();
+            MessageBox.Show(this, $"The Windows snipping tool did not start.\n\n{ex.Message}", Title);
+            return;
+        }
+        nint tool = 0;
+        for (var quiet = 0; Desktop.CopyCount() == copies && quiet < 40; quiet++) // 10 seconds to start, 2 after it closes
+        {
+            await Task.Delay(250);
+            if (WindowState != WindowState.Minimized) return; // they came back by themselves
+            var now = Desktop.Foreground();
+            if (tool == 0 && now != before && now != 0) tool = now;
+            if (tool != 0) quiet = now == tool ? 31 : Math.Max(quiet, 32);
+        }
+        BringBack();
+        if (Desktop.CopyCount() == copies) return; // cancelled
+        if (c != Current && c != several) Select(c);
+        if (!PastePicture(c)) MessageBox.Show(this, "The picture could not be picked up. Try pasting it with Ctrl+V.", Title);
+        Input.Focus();
+    }
+
+    void Picture_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is FileItem f) OpenPicture(this, f);
+    }
+
+    public static void OpenPicture(Window owner, FileItem f)
+    {
+        try { Process.Start(new ProcessStartInfo(f.Path) { UseShellExecute = true }); } // always a .png, named by us
+        catch (Win32Exception ex) { MessageBox.Show(owner, $"The picture could not be opened.\n\n{ex.Message}", owner.Title); }
+    }
+
+    // --- Sealed messages
+
+    void Unseal_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is { } c && (sender as FrameworkElement)?.DataContext is ChatLine line) Unseal(c, line);
+    }
+
+    void Unseal(Conversation c, ChatLine line)
+    {
+        if (!line.Hidden) return;
+        line.MarkOpened();
+        Save(c, line, mine: false);
+        c.Refresh();
+        TellOpened(c, line);
+        SaveFiles(c, line);
+    }
+
+    /// <summary>If they can't be reached now, they are told when they are next seen online.</summary>
+    // ponytail: forgotten if this app closes first, save it with the history if that matters.
+    async void TellOpened(Conversation c, ChatLine line)
+    {
+        line.OwesNotice = false; // not twice at the same time
+        line.OwesNotice = !c.Online || !await client.TellOpenedAsync(c.Peer, line.No);
+    }
+
+    void OnOpened(Peer by, uint no)
+    {
+        var c = people.FirstOrDefault(x => x.Peer.Key == by.Key);
+        if (c?.Lines.FirstOrDefault(l => l.Mine && l.No == no) is not { } last) return;
+        // Those before an ordinary message were read with it. A sealed one is opened by itself.
+        foreach (var line in c.Lines.Where(l => l.Mine && l.Opened == "" && (l == last
+            || !last.Sealed && !l.Sealed && l.No != 0 && l.No < no && l.Status.StartsWith("Delivered"))).ToList())
+        {
+            line.MarkOpened();
+            if (line.Status != "Sending…") Save(c, line, mine: true); // otherwise saved when sending ends
+            if (line.Sealed && settings.TellOpened && !IsActive && !IsAway) Notify(c, c.Name, "Opened your sealed message");
+        }
+    }
+
+    void OnAutoReply(Peer from, string text, bool encrypted)
+    {
+        var c = Find(from);
+        var line = new ChatLine(false, text, []) { Status = encrypted ? "Automatic reply" : "Automatic reply, not encrypted" };
+        c.Add(line);
+        Save(c, line, mine: false);
+        if (c == Current) Scroller.ScrollToEnd();
+        if (c != Current || !IsActive) c.AddUnread();
+    }
+
+    void PopUp(Conversation c, ChatLine line)
+    {
+        if (!popUps.TryGetValue(c, out var w))
+        {
+            popUps[c] = w = new PopUpWindow(c, async text => Problem(c, text, []) ?? await DeliverAsync(c, text, []),
+                () => { BringBack(); Select(c); }, l => Unseal(c, l), popUps.Count);
+            w.Closed += (_, _) => { popUps.Remove(c); ReadAll(c); };
+            w.Add(line);
+            w.Show();
+        }
+        else w.Add(line);
+        if (settings.Sound) Desktop.Play(settings.SoundFile);
+    }
+
+    void NotifyQuietly(Conversation c, ChatLine line)
+    {
+        if (!IsVisible)
+        {
+            // Notifications vanish after a few seconds. The taskbar button stays until the message is seen.
+            ShowActivated = false;
+            WindowState = WindowState.Minimized;
+            Show();
+        }
+        Notify(c, c.Name, settings.HideText ? "New message" : line.Summary);
+    }
+
+    void People_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (choosing) return;
+        // Moving to another place in the list must not close the chat.
+        if (Current is null && e.RemovedItems is [Conversation moved] && people.Contains(moved))
+        {
+            Dispatcher.BeginInvoke(() => { if (Current is null) Select(moved); });
+            return;
+        }
+        ShowChosen();
+    }
+
+    void ShowChosen()
+    {
+        var before = ChatPane.DataContext as Conversation;
+        var many = PeopleList.SelectedItems.Count > 1;
+        if (many)
+        {
+            if (before != several) several = Conversation.ForSeveral();
+            several.Choose(Chosen);
+        }
+        // The list keeps still meanwhile: people who move in it would drop out of the selection.
+        (peopleView.IsLiveGrouping, peopleView.IsLiveSorting, peopleView.IsLiveFiltering) = (!many, !many, !many);
+        if (!many && listIsStale)
+        {
+            listIsStale = false;
+            Dispatcher.BeginInvoke(peopleView.Refresh);
+        }
+        // Like the text in the box, attachments come along to and from a message to several.
+        if (before is not null && Current is { } now && now != before && (many || before.IsSeveral))
+        {
+            var files = before.Attached.ToList();
+            before.Attached.Clear();
+            foreach (var f in files) Attach(f.Path, f.Picture);
+        }
+
+        if (before is not null && before != Current) before.Opened = false;
+        if (Current is { } chosen) chosen.Opened = true;
+        ChatPane.DataContext = Current;
+        ChatPane.Visibility = Current is null ? Visibility.Collapsed : Visibility.Visible;
+        EmptyHint.Visibility = Current is null ? Visibility.Visible : Visibility.Collapsed;
+        Seen();
+        Scroller.ScrollToEnd();
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, Scroller.ScrollToEnd); // again once every message has its full height
+    }
+
+    // --- Finding people and choosing several
+
+    void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control) return;
+        e.Handled = true;
+        FindBox.Focus();
+        FindBox.SelectAll();
+    }
+
+    IEnumerable<Conversation> Found => peopleView.Cast<Conversation>().Where(c => c.Matches(FindBox.Text));
+
+    void Find_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        FindHint.Visibility = FindBox.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        peopleView.Refresh();
+        NobodyFound.Visibility = FindBox.Text.Trim() != "" && !Found.Any() ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Find_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) FindBox.Clear();
+        else if (e.Key == Key.Enter && FindBox.Text.Trim() != "" && Found.FirstOrDefault() is { } first)
+        {
+            Select(first);
+            FindBox.Clear();
+            Input.Focus();
+        }
+        else return;
+        e.Handled = true;
+    }
+
+    /// <summary>Selects everyone in the group whose heading was clicked.</summary>
+    void Group_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not CollectionViewGroup group) return;
+        Choose(group.Items.OfType<Conversation>().Where(c => !client.IsMe(c.Peer)).ToList());
+        Input.Focus();
+    }
+
+    void LeaveSeveral_Click(object sender, RoutedEventArgs e) => Choose(Chosen.Take(1).ToList());
+
+    void Choose(List<Conversation> all)
+    {
+        if (all.Count == 0) return;
+        choosing = true; // one change, not one for each person
+        try
+        {
+            PeopleList.UnselectAll();
+            foreach (var c in all) PeopleList.SelectedItems.Add(c);
+        }
+        finally { choosing = false; }
+        ShowChosen();
+    }
+
+    void Refresh_Click(object sender, RoutedEventArgs e) => _ = client.RefreshAsync();
+
+    void Send_Click(object sender, RoutedEventArgs e) => _ = SendAsync();
+
+    void Input_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Current is { } c && PastePicture(c)) e.Handled = true;
+        if (e.Key == Key.Escape && Current is { HasReply: true } answered) { answered.ReplyTo = null; e.Handled = true; }
+        if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return;
+        e.Handled = true;
+        _ = SendAsync();
+    }
+
+    async Task SendAsync()
+    {
+        var text = Input.Text.Trim();
+        if (Current is not { } c || text.Length == 0 && c.Attached.Count == 0) return;
+        FileItem[] files = [.. c.Attached];
+        if (c.IsSeveral)
+        {
+            var to = Chosen;
+            if (to.Select(x => Problem(x, text, files)).FirstOrDefault(p => p is not null) is { } why)
+                MessageBox.Show(this, $"{why}\n\nNothing was sent. Hold Ctrl and click a person to leave them out.", Title);
+            else if (to.Count > 0) await SendToAsync(c, to, text, files);
+            return;
+        }
+        if (c.ReplyTo is { } line) text = ChatLine.Reply(line.Mine ? settings.Name : c.Name, line, text);
+        if (Problem(c, text, files) is { } problem)
+        {
+            MessageBox.Show(this, problem, Title);
+            return;
+        }
+        Input.Clear();
+        c.Attached.Clear();
+        c.ReplyTo = null;
+        await DeliverAsync(c, text, files, SealBox.IsChecked == true);
+    }
+
+    void Reply_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { IsSeveral: false } c || (sender as FrameworkElement)?.DataContext is not ChatLine line) return;
+        c.ReplyTo = line;
+        Input.Focus();
+    }
+
+    void CancelReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is { } c) c.ReplyTo = null;
+        Input.Focus();
+    }
+
+    async void Several_Click(object sender, RoutedEventArgs e)
+    {
+        var text = Input.Text.Trim();
+        if (Current is not { } c) return;
+        FileItem[] files = [.. c.Attached];
+        if (text == "" && files.Length == 0)
+        {
+            MessageBox.Show(this, "Write the message first, then choose who gets it.", Title);
+            return;
+        }
+        var able = people.Where(x => !client.IsMe(x.Peer) && Problem(x, text, files) is null).ToList();
+        if (able.Count == 0)
+        {
+            MessageBox.Show(this, Problem(c, text, files) ?? "There is nobody else to send it to.", Title);
+            return;
+        }
+        var pick = new PickPeopleWindow(able, c.IsSeveral ? Chosen : [c], files.Length > 0) { Owner = this };
+        if (pick.ShowDialog() == true) await SendToAsync(c, pick.Chosen, text, files);
+    }
+
+    /// <summary>Sends what was written in this chat to everyone chosen, each in their own chat.</summary>
+    async Task SendToAsync(Conversation c, List<Conversation> chosen, string text, FileItem[] files)
+    {
+        var seal = SealBox.IsChecked == true;
+        List<(Conversation To, FileItem[] Files)> parcels;
+        try { parcels = [.. chosen.Select(x => (x, files.Select(f => FileItem.Offer(x.NextFileId++, f.Path, f.Picture)).ToArray()))]; } // progress is per person
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"An attached file can no longer be read, so nothing was sent.\n\n{ex.Message}", Title);
+            return;
+        }
+        Input.Clear();
+        c.Attached.Clear();
+        var note = new ChatLine(true, string.Join("\n", files.Select(f => $"Attached: {f.Label}").Prepend(text).Where(s => s != "")), []) { Status = "Sending…" };
+        if (c.IsSeveral)
+        {
+            c.Add(note);
+            Scroller.ScrollToEnd();
+        }
+        var results = await Task.WhenAll(parcels.Select(x => DeliverAsync(x.To, text, x.Files, seal, toSeveral: chosen.Count > 1)));
+        var missed = chosen.Where((_, i) => results[i] is not null).Select(x => x.Name).ToList();
+        var waiting = chosen.Where(x => !missed.Contains(x.Name) && x.Lines.Any(l => l.IsWaiting)).Select(x => x.Name).ToList();
+        note.Status = $"Sent to {chosen.Count - missed.Count - waiting.Count}" + (waiting.Count > 0 ? $" · {string.Join(", ", waiting)} later, when online" : "");
+        if (missed.Count > 0)
+            MessageBox.Show(this, $"Not sent to: {string.Join(", ", missed)}\n\nThe reason is in their chats.", Title);
+    }
+
+    /// <summary>Why this can't be sent, or null.</summary>
+    static string? Problem(Conversation c, string text, FileItem[] files) =>
+        files.Length > 0 && c.Online && !c.Peer.TakesFiles ? $"{c.Name}'s app cannot receive files from this app."
+        : LanClient.ByteCount(text) + LanClient.ByteCount(FileItem.ToOffer(files)) > LanClient.MaxMessageBytes
+            ? "This message is too long or has too many attachments. Split it into smaller parts, or attach a folder instead of many files."
+        : null;
+
+    /// <summary>Sends now, or keeps the message until they are online. Returns why it can never be sent, or null.</summary>
+    async Task<string?> DeliverAsync(Conversation c, string text, FileItem[] files, bool seal = false, bool toSeveral = false)
+    {
+        var behind = c.Lines.Any(l => l.IsWaiting); // keeps the order
+        var line = new ChatLine(true, text, files) { Status = "Sending…", No = client.NextNo(), Sealed = seal, ToSeveral = toSeveral };
+        c.Add(line);
+        if (c == Current) Scroller.ScrollToEnd();
+        if (c.Online && !behind) await TrySendAsync(c, line);
+        else
+        {
+            line.Status = ChatLine.Waiting;
+            Save(c, line, mine: true);
+            if (c.Online) SendWaiting(c);
+        }
+        return line.Status.StartsWith("Not ") ? line.Status : null;
+    }
+
+    async Task TrySendAsync(Conversation c, ChatLine line)
+    {
+        var before = line.Status;
+        line.Status = "Sending…";
+        // The same number every time, so a message whose confirmation got lost is not shown twice.
+        var result = await client.SendAsync(c.Peer, line.Text, line.Files, line.Sealed, line.ToSeveral, line.No);
+        line.Status = result switch
+        {
+            SendResult.Delivered => c.Peer.Encrypts ? "Delivered" : "Delivered, not encrypted",
+            SendResult.NoFiles => "Not sent: their app cannot receive files from this app",
+            SendResult.TooLong => "Not sent: too long",
+            _ => ChatLine.Waiting
+        };
+        if (line.Status.StartsWith("Not "))
+            foreach (var f in line.Files) f.Fail("Not offered, because the message was not sent");
+        if (line.Status != before) Save(c, line, mine: true);
+    }
+
+    async void SendWaiting(Conversation c)
+    {
+        if (c.SendingWaiting) return;
+        c.SendingWaiting = true;
+        try
+        {
+            while (c.Online && c.Lines.FirstOrDefault(l => l.IsWaiting) is { } line)
+            {
+                await TrySendAsync(c, line);
+                if (line.IsWaiting) break; // still no answer
+            }
+        }
+        finally { c.SendingWaiting = false; }
+    }
+
+    void CancelWaiting_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } c || (sender as FrameworkElement)?.DataContext is not ChatLine { IsWaiting: true } line) return;
+        line.Status = "Not sent: cancelled";
+        foreach (var f in line.Files) f.Fail("");
+        Save(c, line, mine: true);
+    }
+
+    /// <summary>Saves received files without asking, if the user chose that. Folders have no known size, so they still ask.</summary>
+    async void SaveFiles(Conversation c, ChatLine line)
+    {
+        if (!settings.AutoSave || line.Hidden) return;
+        var left = settings.AutoSaveMB * 1024L * 1024;
+        foreach (var f in line.Files.Where(f => f is { Incoming: true, Picture: false, IsFolder: false, State: FileState.Waiting }))
+        {
+            if (f.Size > left) continue;
+            left -= f.Size;
+            try { Directory.CreateDirectory(settings.SaveFolder); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { f.Fail($"Not saved. {ex.Message}"); return; }
+            await client.DownloadAsync(c.Peer, f, settings.SaveFolder, most: f.Size);
+        }
+    }
+
+    // --- Files
+
+    void AttachFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Multiselect = true, Title = "Attach files" };
+        if (dialog.ShowDialog(this) == true) Attach(dialog.FileNames);
+    }
+
+    void AttachFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Attach a folder" };
+        if (dialog.ShowDialog(this) == true) Attach(dialog.FolderNames);
+    }
+
+    void ClearAttached_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } c) return;
+        FileItem[] unused = [.. c.Attached.Where(f => f.Picture)]; // our own copies
+        c.Attached.Clear();
+        foreach (var f in unused)
+            try { File.Delete(f.Path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    void Chat_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Effects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    void Chat_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        e.Handled = true;
+        Attach(paths);
+    }
+
+    void Attach(string[] paths)
+    {
+        foreach (var path in paths) Attach(path);
+    }
+
+    void Attach(string path, bool picture = false)
+    {
+        if (Current is not { } c || c.Attached.Any(f => f.Path == path)) return;
+        try { c.Attached.Add(FileItem.Offer(c.NextFileId++, path, picture)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Could not attach {path}\n\n{ex.Message}", Title);
+        }
+    }
+
+    void File_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } c || (sender as FrameworkElement)?.DataContext is not FileItem file) return;
+        switch (file.State)
+        {
+            case FileState.Moving:
+                file.Cancel();
+                break;
+            case FileState.Done:
+                Process.Start("explorer.exe", $"/select,\"{file.Path}\"");
+                break;
+            case var _ when file.Picture:
+                if (c.Lines.FirstOrDefault(l => l.Files.Contains(file)) is { } line) _ = FetchPictureAsync(c, line, file);
+                break;
+            default:
+                var dialog = new OpenFolderDialog { Title = $"Choose where to save {file.Name}", InitialDirectory = saveFolder };
+                if (dialog.ShowDialog(this) != true) return;
+                saveFolder = dialog.FolderName;
+                _ = client.DownloadAsync(c.Peer, file, saveFolder);
+                break;
+        }
+    }
+}
+
+public class Conversation : INotifyPropertyChanged
+{
+    public Conversation(Peer peer, bool online)
+    {
+        (Peer, Online) = (peer, online);
+        Attached.CollectionChanged += (_, _) => Changed();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public Peer Peer { get; private set; }
+    public bool Online { get; private set; }
+    public int Unread { get; private set; }
+    public bool HasUnread => Unread > 0;
+    public ObservableCollection<ChatLine> Lines { get; } = [];
+    /// <summary>Files chosen for the next message.</summary>
+    public ObservableCollection<FileItem> Attached { get; } = [];
+    public bool HasAttached => Attached.Count > 0;
+    public int NextFileId { get; set; } = 1;
+    public bool SendingWaiting { get; set; }
+    /// <summary>The newest message from them that we have not read yet, and the one they must still be told we read. 0 = none.</summary>
+    public uint LastNo { get; set; }
+    public uint OwesRead { get; set; }
+    /// <summary>The message that the next one answers.</summary>
+    public ChatLine? ReplyTo { get; set { field = value; Changed(); } }
+    public bool HasReply => ReplyTo is not null;
+    public string ReplyText => ReplyTo is not { } l ? "" : $"{(l.Mine ? "You" : Name)}: {l.Summary.ReplaceLineEndings(" ")}";
+    // Only real changes are announced. Each one can move the person in the list, which selects them again, and so on without end.
+    /// <summary>This chat is open now.</summary>
+    public bool Opened { get; set { if (field == value) return; field = value; Changed(); } }
+    public bool HasGroup => Peer.Group.Trim() != "";
+    public string GroupName => HasGroup ? Peer.Group.Trim() : "No group";
+    /// <summary>For sorting: "accounts" and "Accounts" are one group.</summary>
+    public string GroupKey => GroupName.ToUpper();
+    public static bool ShowAddress { get; set; }
+
+    /// <summary>Not a person, but a message being written to several.</summary>
+    public static Conversation ForSeveral() => new(new Peer("", "", "", "", new(System.Net.IPAddress.None, 0), true, true, true), online: true) { IsSeveral = true };
+    public bool IsSeveral { get; private init; }
+    public bool IsOne => !IsSeveral;
+    string chosen = "";
+
+    public void Choose(List<Conversation> all)
+    {
+        var open = all.Where(c => c.Online && !c.Peer.Encrypts).Select(c => c.Name).ToList();
+        chosen = $"{string.Join(", ", all.Select(c => c.Online ? c.Name : $"{c.Name} (offline)"))}\nEveryone gets the message in their own chat."
+            + (open.Count > 0 ? $" Not encrypted for {string.Join(", ", open)}." : "");
+        SetPeer(Peer with { Nick = all.Count == 1 ? "1 person" : $"{all.Count} people" }, online: true);
+    }
+
+    /// <summary>Every word is part of the name, PC or group.</summary>
+    public bool Matches(string words) => words.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .All(w => $"{Name}\n{Peer.Host}\n{Peer.Group}".Contains(w, StringComparison.CurrentCultureIgnoreCase));
+
+    public string Name => Crypto.PlainName(Peer.Nick);
+    public string Security => !Online ? "Offline, messages are sent when they are back"
+        : Peer.Encrypts ? "Encrypted"
+        : "Not encrypted: their app does not support it, so others on the network could read this";
+    public string Info => IsSeveral ? chosen : string.Join(" · ", new[] { Peer.Host, ShowAddress && Online ? Peer.EndPoint.Address.ToString() : "", Peer.Group, Online && Peer.Away ? "Away" : "", Security }.Where(s => s != ""));
+
+    // --- How the person looks in the list
+    public string Place => Peer.Group == "" ? Peer.Host : $"{Peer.Group} · {Peer.Host}";
+    static readonly string[] Colors = ["#0067C0", "#107C41", "#8E3A9D", "#B4460F", "#A4262C", "#00707A"];
+    public string Color => Colors[Name.Sum(ch => ch) % Colors.Length];
+    public System.Windows.Media.ImageSource? Picture { get; set { field = value; Changed(); } }
+    public bool HasPicture => Picture is not null;
+    public string Initial => Name == "" ? "?" : StringInfo.GetNextTextElement(Name).ToUpper();
+    public string StatusText => !Online ? "offline" : Peer.Away ? "away" : "online";
+    public string StatusColor => Peer.Away ? "#F5A623" : "#25D366";
+    public string ListName => Online && Peer.Away ? $"{Name} (away)" : Name;
+    public string LastTime => Lines.LastOrDefault() is not { } l ? "" : l.Time.Date == DateTime.Today ? l.Clock : l.Day;
+    public string Preview => Lines.LastOrDefault() is not { } l ? Peer.Host
+        : (l.Mine ? "You: " : "") + l.Summary.ReplaceLineEndings(" ");
+
+    // What screen readers announce for the list item.
+    public override string ToString() => $"{Name}, {StatusText}{(HasUnread ? $", {Unread} unread" : "")}";
+
+    public void Add(ChatLine line)
+    {
+        line.Follow(Lines.LastOrDefault());
+        Lines.Add(line);
+        Changed();
+    }
+
+    /// <summary>Puts older messages in between, by time.</summary>
+    public void Merge(IEnumerable<ChatLine> older)
+    {
+        var all = Lines.Concat(older).OrderBy(l => l.Time).ToList();
+        Lines.Clear();
+        foreach (var l in all) Add(l);
+    }
+
+    public void Refresh()
+    {
+        Changed();
+        foreach (var l in Lines) l.Changed();
+    }
+
+    public void SetPeer(Peer p, bool online) { (Peer, Online) = (p, online); Changed(); }
+    public void AddUnread() { Unread++; Changed(); }
+    public void MarkRead() { if (Unread == 0) return; Unread = 0; Changed(); }
+    void Changed() => PropertyChanged?.Invoke(this, new(null));
+}
+
+public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public bool Mine { get; } = mine;
+    public string Text { get; } = text;
+    /// <summary>The message without the part that it answers.</summary>
+    public string Body { get; } = Split(text).Body;
+    public string Quote { get; } = Split(text).Quote;
+    public bool HasQuote => Quote != "" && !Hidden;
+    public bool HasText => Body != "" && !Hidden;
+    public bool HasLinks { get; } = Links.In(Split(text).Body);
+    public string Summary => Hidden ? "Sealed message" : string.Join("\n", Files.Select(f => f.Label).Prepend(Body).Where(s => s != ""));
+
+    /// <summary>An answer starts with the lines it answers, each with a > in front, as in the original.</summary>
+    public static (string Quote, string Body) Split(string text)
+    {
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        var quoted = lines.TakeWhile(l => l.StartsWith('>')).ToList();
+        var body = string.Join("\n", lines.Skip(quoted.Count)).TrimStart('\n');
+        return quoted.Count == 0 || body.Trim() == "" ? ("", text) : (string.Join("\n", quoted.Select(l => l[1..].TrimStart())), body);
+    }
+
+    public static string Reply(string name, ChatLine to, string text)
+    {
+        if (text == "") return ""; // only a picture or file
+        var about = to.Sealed ? "Sealed message" : to.Summary.ReplaceLineEndings(" "); // a sealed text is not repeated
+        if (about.Length > 150) about = about[..(char.IsHighSurrogate(about[149]) ? 149 : 150)] + "…";
+        return $"> {name}: {about}\n{(text.StartsWith('>') ? "\n" : "")}{text}";
+    }
+
+    public IReadOnlyList<FileItem> Files { get; } = files;
+    public IReadOnlyList<FileItem> ShownFiles => Hidden ? [] : Files;
+    public uint No { get; init; }
+    public bool Sealed { get; init; }
+    /// <summary>When a sealed message was opened, as text. Empty until then.</summary>
+    public string Opened { get; set; } = "";
+    /// <summary>A sealed message to us that we have not opened yet.</summary>
+    public bool Hidden => !Mine && Sealed && Opened == "";
+    /// <summary>We opened it, but the sender does not know yet.</summary>
+    public bool OwesNotice { get; set; }
+    public bool ToSeveral { get; init; }
+    /// <summary>It is in the history file.</summary>
+    public bool Stored { get; set; }
+    public const string Waiting = "Waiting until they are online";
+    public bool IsWaiting => Mine && Status == Waiting;
+    public DateTime Time { get; init; } = DateTime.Now;
+    /// <summary>First message of its day, so the date is shown above it.</summary>
+    public bool StartsDay { get; private set; }
+    /// <summary>First message after one from the other side.</summary>
+    public bool StartsGroup { get; set; }
+    public void Follow(ChatLine? before) => StartsGroup = (StartsDay = before?.Time.Date != Time.Date) || before!.Mine != Mine;
+    /// <summary>The person's name, where messages of several people are mixed.</summary>
+    public string Who { get; set; } = "";
+    public bool HasWho => Who != "";
+    public string Clock => ClockOf(Time);
+    public static string ClockOf(DateTime t) => t.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
+    public string Day => (DateTime.Today - Time.Date).Days switch { 0 => "Today", 1 => "Yesterday", _ => Time.ToString("d MMM yyyy") };
+    public string Status { get; set { field = value; Changed(); } } = "";
+    /// <summary>One tick: still on this PC. Two: it arrived. Blue: it was read.</summary>
+    public string Ticks => !Mine ? "" : IsRead || Status.StartsWith("Delivered") ? "✓✓" : IsWaiting ? "✓" : "";
+    public bool HasTick => Ticks != "";
+    public bool HasTwoTicks => Ticks == "✓✓";
+    public bool IsRead => Mine && Opened != "";
+    public string Tip => IsRead ? $"{Status} · {Opened}" : Status;
+    public string Mark => Status switch
+    {
+        _ when Mine && (Opened != "" || Status.StartsWith("Delivered")) => string.Join(" · ", new[]
+        {
+            Status.EndsWith("not encrypted") ? "Not encrypted" : "", !Sealed ? "" : Opened != "" ? Opened : "Not opened yet"
+        }.Where(s => s != "")),
+        _ when Mine && Status.StartsWith("Not ") => $"⚠ {Status}",
+        _ => Status
+    };
+
+    public override string ToString() => $"{(Mine ? "You" : "They")}: {Summary} {Clock} {Status} {(IsRead ? Opened : Sealed && Mine ? Mark : "")}"; // for screen readers
+
+    public void MarkOpened()
+    {
+        Opened = (Sealed ? "Opened " : "Read ") + (Time.Date == DateTime.Today ? "" : $"{DateTime.Now:d MMM} ") + ClockOf(DateTime.Now);
+        Changed();
+    }
+
+    public void Changed() => PropertyChanged?.Invoke(this, new(null));
+}
