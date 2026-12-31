@@ -48,7 +48,7 @@
                         <TextBox x:Name="LetterBox" Width="44" MaxLength="1" CharacterCasing="Upper" Margin="8,0" AutomationProperties.Name="Letter for the hotkey"
                                  IsEnabled="{Binding IsChecked, ElementName=HotkeyBox}" />
                     </DockPanel>
-                    <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions (looks on GitHub once a day)" />
+                    <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions (looks on GitHub every 3 hours)" />
                     <DockPanel Margin="0,8,0,0">
                         <Button x:Name="UpdateButton" DockPanel.Dock="Right" Click="Update_Click" Margin="8,0,0,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="UpdateNote" Style="{StaticResource Note}" Margin="0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
@@ -69,7 +69,7 @@
                     </DockPanel>
                     <TextBlock Style="{StaticResource Note}" Margin="0,6,0,12" Text="A .wav file. Leave it empty for the Windows sound." />
                     <CheckBox x:Name="SealBox" Content="_Seal new messages unless I switch it off" />
-                    <CheckBox x:Name="OpenedBox" Content="_Tell me when someone opens my sealed message" />
+                    <CheckBox x:Name="OpenedBox" Content="_Tell me when someone opens my message" />
                 </StackPanel>
             </TabItem>
             <TabItem Header="Files">

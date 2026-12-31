@@ -78,6 +78,8 @@
                 <TextBlock x:Name="FindHint" Text="Search people" Opacity="0.7" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Grid>
             <TextBlock x:Name="NobodyFound" DockPanel.Dock="Top" Text="Nobody found." Opacity="0.7" Margin="8,0,0,8" Visibility="Collapsed" />
+            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="Settings_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="Collapsed"
+                    Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
             <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      SelectionChanged="People_SelectionChanged">
@@ -222,8 +224,19 @@
                          ToolTip="Enter to send, Shift+Enter for a new line" />
             </DockPanel>
             <Border Background="{DynamicResource Paper}" CornerRadius="8">
-            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <ItemsControl ItemsSource="{Binding Lines}" Margin="4,8,12,8" AutomationProperties.Name="Conversation">
+                <!-- Only the messages in sight are drawn. All of a long chat would take over a second. -->
+                <ItemsControl x:Name="LinesList" ItemsSource="{Binding Lines}" AutomationProperties.Name="Conversation" Focusable="False"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="Scroller" CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="4,8,12,8">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Style="{StaticResource Row}">
@@ -319,7 +332,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
             </Border>
         </DockPanel>
     </Grid>

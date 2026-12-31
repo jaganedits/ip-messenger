@@ -30,8 +30,11 @@ public partial class MainWindow : Window
     readonly ObservableCollection<Conversation> people = [];
     readonly ListCollectionView peopleView;
     readonly DispatcherTimer retryTimer = new() { Interval = TimeSpan.FromMinutes(1) };
-    readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromMinutes(1) }; // later once a day
+    readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromMinutes(1) }; // later every few hours
     string saveFolder;
+
+    /// <summary>Scrolls the chat. It is part of a template, because only then the list can leave out what is not in sight.</summary>
+    ScrollViewer Scroller { get { LinesList.ApplyTemplate(); return (ScrollViewer)LinesList.Template.FindName("Scroller", LinesList); } }
 
     Conversation? notified;
     bool restart, aboutUpdate, exiting, windowsClosing, toldAboutTray, historyFailed, awayByItself, locked;
@@ -318,11 +321,15 @@ public partial class MainWindow : Window
     /// <summary>Once a day. Says nothing if there is no internet.</summary>
     async void LookForUpdate()
     {
-        updateTimer.Interval = TimeSpan.FromDays(1);
+        updateTimer.Interval = TimeSpan.FromHours(3);
         if (!settings.CheckUpdates) return;
         try
         {
             if (await Updates.FindAsync() is not { } r) return;
+            var text = $"Update to version {r.Version}";
+            if (text.Equals(UpdateBar.Content)) return; // told already, and the button is still there
+            UpdateBar.Content = text;
+            UpdateBar.Visibility = Visibility.Visible;
             Notify(null, $"Version {r.Version} is available", "Click here to update.");
             aboutUpdate = true;
         }
@@ -507,8 +514,8 @@ public partial class MainWindow : Window
         if (c != Current || !IsActive) c.AddUnread();
         else ReadAll(c);
         if (c == Current) Scroller.ScrollToEnd();
-        if (IsActive) return;
-        if (settings.PopUp && !settings.HideText && !IsAway && !Desktop.Presenting) PopUp(c, line);
+        if (IsActive && c == Current) return;
+        if (!IsActive && settings.PopUp && !settings.HideText && !IsAway && !Desktop.Presenting) PopUp(c, line);
         else NotifyQuietly(c, line);
     }
 
@@ -633,8 +640,10 @@ public partial class MainWindow : Window
         {
             line.MarkOpened();
             if (line.Status != "Sending…") Save(c, line, mine: true); // otherwise saved when sending ends
-            if (line.Sealed && settings.TellOpened && !IsActive && !IsAway) Notify(c, c.Name, "Opened your sealed message");
         }
+        // Not for every one of many people who got the same message.
+        if (settings.TellOpened && !IsAway && !(IsActive && c == Current) && (last.Sealed || !last.ToSeveral))
+            Notify(c, $"{c.Name} opened your message", settings.HideText || last.Sealed || last.Summary == "" ? "Click here to open the chat." : last.Summary);
     }
 
     void OnAutoReply(Peer from, string text, bool encrypted)
@@ -670,7 +679,7 @@ public partial class MainWindow : Window
             WindowState = WindowState.Minimized;
             Show();
         }
-        Notify(c, c.Name, settings.HideText ? "New message" : line.Summary);
+        Notify(c, $"New message from {c.Name}", settings.HideText ? "Click here to read it." : line.Summary);
     }
 
     void People_SelectionChanged(object sender, SelectionChangedEventArgs e)

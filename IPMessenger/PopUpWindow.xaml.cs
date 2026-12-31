@@ -19,7 +19,7 @@ public partial class PopUpWindow : Window
         InitializeComponent();
         (this.reply, this.open, this.unseal) = (reply, open, unseal);
         DataContext = from;
-        Title = from.Name;
+        Title = $"New message from {from.Name}";
         Messages.ItemsSource = lines;
         SizeChanged += (_, _) =>
         {

@@ -45,6 +45,7 @@ public static class Look
         }
         var tile = new Rect(0, 0, Side, Side);
         var paper = new DrawingBrush(all) { TileMode = TileMode.Tile, Viewport = tile, ViewportUnits = BrushMappingMode.Absolute, Viewbox = tile, ViewboxUnits = BrushMappingMode.Absolute };
+        RenderOptions.SetCachingHint(paper, CachingHint.Cache); // not drawn again for every step while scrolling
         paper.Freeze();
         return paper;
     }
