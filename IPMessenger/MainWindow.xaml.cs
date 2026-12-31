@@ -48,14 +48,20 @@ public partial class MainWindow : Window
         peopleView = new(people) { Filter = o => o is Conversation c && (// Those selected stay in sight, so nobody gets or misses a message unnoticed.
             PeopleList.SelectedItems.Contains(c) || (FindBox.Text.Trim() != "" ? c.Matches(FindBox.Text)
                 : settings.ListOffline || c.Online || c.HasUnread || c.Opened || c.Lines.Any(l => l.IsWaiting))) };
-        // People move by themselves when they come, go or change their group.
+        // People move by themselves when they write, come, go or change their group.
         foreach (var live in new[] { peopleView.LiveGroupingProperties, peopleView.LiveSortingProperties, peopleView.LiveFilteringProperties })
-            foreach (var name in new[] { nameof(Conversation.GroupName), nameof(Conversation.GroupKey), nameof(Conversation.Online), nameof(Conversation.Name) }) live.Add(name);
+            foreach (var name in new[] { nameof(Conversation.IsNew), nameof(Conversation.Section), nameof(Conversation.GroupKey), nameof(Conversation.Online), nameof(Conversation.Latest), nameof(Conversation.Name) }) live.Add(name);
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.HasUnread));
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.Opened));
         (peopleView.IsLiveGrouping, peopleView.IsLiveSorting, peopleView.IsLiveFiltering) = (true, true, true);
         ArrangePeople();
         PeopleList.ItemsSource = peopleView;
+        // When people move by themselves, WPF sometimes puts a new heading in the wrong place. Sorting again puts it right.
+        ((System.Collections.Specialized.INotifyCollectionChanged)peopleView).CollectionChanged += (_, e) =>
+        {
+            if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Reset) Dispatcher.BeginInvoke(DispatcherPriority.Background, KeepOrder);
+        };
+        PeopleList.PreviewMouseLeftButtonUp += (_, _) => Dispatcher.BeginInvoke(() => { Settle(); KeepOrder(); });
         SealBox.IsChecked = settings.Seal;
         client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
         ShowStatuses();
@@ -169,7 +175,15 @@ public partial class MainWindow : Window
     {
         if (c.LastNo != 0) (c.OwesRead, c.LastNo) = (c.LastNo, 0);
         c.MarkRead();
+        Settle();
         TellRead(c);
+    }
+
+    /// <summary>Those read go back to their group, once their chat is closed. Not during a click: it would hit whoever moves under the mouse.</summary>
+    void Settle()
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed) return;
+        foreach (var c in people.Where(c => c.IsNew && !c.HasUnread && !c.Opened)) c.IsNew = false;
     }
 
     /// <summary>One notice for all messages so far. Tried again later if they can't be reached.</summary>
@@ -215,7 +229,7 @@ public partial class MainWindow : Window
             Notify(null, "Hotkey not available", $"Another program already uses Ctrl+Alt+{settings.Hotkey}. Choose another letter in Settings.");
     }
 
-    /// <summary>Under their groups, our own first and people without one last. Those online come first, then by name.</summary>
+    /// <summary>New messages on top, then the groups: our own first and people without one last. Those online come first, then the newest chat, then by name.</summary>
     void ArrangePeople()
     {
         Conversation.ShowAddress = settings.ShowAddress;
@@ -224,15 +238,24 @@ public partial class MainWindow : Window
         {
             peopleView.GroupDescriptions.Clear();
             peopleView.SortDescriptions.Clear();
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.IsNew), ListSortDirection.Descending));
             if (settings.ByGroup)
             {
-                peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.GroupName), null, StringComparison.CurrentCultureIgnoreCase));
+                peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.Section), null, StringComparison.CurrentCultureIgnoreCase));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupPlace), ListSortDirection.Ascending));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupKey), ListSortDirection.Ascending));
             }
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Online), ListSortDirection.Descending));
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.Latest), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Name), ListSortDirection.Ascending));
         }
+    }
+
+    void KeepOrder()
+    {
+        if (peopleView.IsLiveSorting != true || Mouse.LeftButton == MouseButtonState.Pressed) return;
+        var places = peopleView.Cast<Conversation>().Select(c => (!c.IsNew, settings.ByGroup ? c.GroupPlace : 0)).ToList();
+        if (!places.SequenceEqual(places.Order())) peopleView.Refresh();
     }
 
     void Select(Conversation c)
@@ -692,6 +715,7 @@ public partial class MainWindow : Window
         ChatPane.Visibility = Current is null ? Visibility.Collapsed : Visibility.Visible;
         EmptyHint.Visibility = Current is null ? Visibility.Visible : Visibility.Collapsed;
         Seen();
+        Settle();
         Scroller.ScrollToEnd();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, Scroller.ScrollToEnd); // again once every message has its full height
     }
@@ -732,7 +756,11 @@ public partial class MainWindow : Window
     void Group_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not CollectionViewGroup group) return;
-        Choose(group.Items.OfType<Conversation>().Where(c => !client.IsMe(c.Peer)).ToList());
+        // Also those of the group who are listed under the new messages now.
+        var chosen = group.Items.OfType<Conversation>().ToList();
+        if (!Equals(group.Name, Conversation.NewSection))
+            chosen = [.. peopleView.Cast<Conversation>().Where(c => c.GroupKey == chosen[0].GroupKey)];
+        Choose([.. chosen.Where(c => !client.IsMe(c.Peer))]);
         Input.Focus();
     }
 
@@ -1039,6 +1067,12 @@ public class Conversation : INotifyPropertyChanged
     public string GroupName => HasGroup ? Peer.Group.Trim() : "No group";
     /// <summary>For sorting: "accounts" and "Accounts" are one group.</summary>
     public string GroupKey => GroupName.ToUpper();
+    /// <summary>They wrote, and it was not read or their chat is still open. Listed above all groups.</summary>
+    public bool IsNew { get; set { if (field == value) return; field = value; Changed(); } }
+    public const string NewSection = "New messages";
+    /// <summary>The heading in the list.</summary>
+    public string Section => IsNew ? NewSection : GroupName;
+    public DateTime Latest => Lines.LastOrDefault()?.Time ?? DateTime.MinValue;
     public static string OwnGroup { get; set; } = "";
     public int GroupPlace => !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
     public static bool ShowAddress { get; set; }
@@ -1106,7 +1140,7 @@ public class Conversation : INotifyPropertyChanged
     }
 
     public void SetPeer(Peer p, bool online) { (Peer, Online) = (p, online); Changed(); }
-    public void AddUnread() { Unread++; Changed(); }
+    public void AddUnread() { Unread++; IsNew = true; Changed(); }
     public void MarkRead() { if (Unread == 0) return; Unread = 0; Changed(); }
     void Changed() => PropertyChanged?.Invoke(this, new(null));
 }

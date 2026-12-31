@@ -565,6 +565,15 @@ finally { Directory.Delete(root, true); }
     var persons = History.People([E("u5-<8aba9573454aa811>", "Old name"), E("u5-<8aba9573454aa811>", "Gautham"), E("u5-<af65029dfe0242d9>", "Gautham"), E("u5-<1111111111111111>", "Naveen")]);
     Check("the history joins them by their last name", persons.Count == 3 && persons.Values.Distinct().Count() == 2);
 
+    // A new message brings the chat to the top of the list.
+    var chat = new Conversation(before with { Group = "Stores" }, true);
+    var own = chat.Section;
+    chat.Add(new ChatLine(false, "hello", []));
+    chat.AddUnread();
+    var onTop = chat.Section;
+    chat.MarkRead();
+    Check("a new message lists the person on top until the chat is closed", own == "Stores" && onTop == Conversation.NewSection && chat.IsNew && chat.Latest > DateTime.Now.AddMinutes(-1));
+
     // Another app takes over the same address and port.
     using var one = new LanClient("eve", "PC-E", keyA, any, []);
     _ = one.RunAsync();
