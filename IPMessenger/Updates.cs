@@ -49,6 +49,14 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.1.0",
+            "New messages: the button on the taskbar blinks and shows how many there are. The icon near the clock blinks too.",
+            "Emoji have colour while you type.",
+            "Files have an icon with their type, and an × to remove one before you send.",
+            "Replies show the name and the message they answer beside a blue line.",
+            "While the lock is on, the box says that your message will be sealed.",
+            "A new version shows here with what is new and how far the download is.",
+            "Faster: opening chats, scrolling, searching and changing between chats and groups."),
         new("2.0.0",
             "New settings: pages on the left, options grouped together, and switches instead of check boxes.",
             "Your picture, name and group are on their own page, Profile.",

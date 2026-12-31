@@ -33,7 +33,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 ## Update
 
-When there is a new version, a button for it stays below the list of people. Click it, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **About**, **Check for updates** and **Update**.
+When there is a new version, a card for it shows below the list of people. Click **Update**, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **About**, **Check for updates** and **Update now**.
 
 If the update fails, do it by hand, as below.
 
