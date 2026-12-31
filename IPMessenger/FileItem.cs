@@ -133,6 +133,9 @@ public class FileItem : INotifyPropertyChanged
     public bool HasRow => !HasImage;
 
     public string Label => Picture ? $"Picture ({Human(Size)})" : IsFolder ? $"{Name} (folder)" : $"{Name} ({Human(Size)})";
+    public string Title => Picture ? "Picture" : Name;
+    /// <summary>What is shown below the title.</summary>
+    public string Details => string.Join(" · ", new[] { IsFolder ? "Folder" : Human(Size), Status }.Where(s => s != ""));
     public string Action => (Incoming, State) switch
     {
         (true, FileState.Waiting) => "Save",

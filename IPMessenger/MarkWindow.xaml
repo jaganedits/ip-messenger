@@ -31,10 +31,10 @@
     <DockPanel Margin="16,4,16,16">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
             <StackPanel x:Name="Tools" Orientation="Horizontal">
-                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE70F;" ToolTip="Pen" AutomationProperties.Name="Pen" />
-                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE738;" ToolTip="Line" AutomationProperties.Name="Line" />
-                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE739;" ToolTip="Box" AutomationProperties.Name="Box" />
-                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE72B;" AutomationProperties.Name="Arrow"
+                <RadioButton Style="{StaticResource Icon}" FontSize="16" GroupName="Tool" Content="&#xE70F;" ToolTip="Pen" AutomationProperties.Name="Pen" />
+                <RadioButton Style="{StaticResource Icon}" FontSize="16" GroupName="Tool" Content="&#xE738;" ToolTip="Line" AutomationProperties.Name="Line" />
+                <RadioButton Style="{StaticResource Icon}" FontSize="16" GroupName="Tool" Content="&#xE739;" ToolTip="Box" AutomationProperties.Name="Box" />
+                <RadioButton Style="{StaticResource Icon}" FontSize="16" GroupName="Tool" Content="&#xE72B;" AutomationProperties.Name="Arrow"
                              ToolTip="Arrow: start where it should point. At the other end you can write a note." />
             </StackPanel>
             <StackPanel x:Name="Colors" Orientation="Horizontal" Margin="12,0">
@@ -43,7 +43,7 @@
                 <RadioButton Style="{StaticResource Color}" Foreground="#0000FF" AutomationProperties.Name="Blue" />
                 <RadioButton Style="{StaticResource Color}" Foreground="#FFFF00" AutomationProperties.Name="Yellow" />
             </StackPanel>
-            <Button Style="{StaticResource Icon}" Content="&#xE7A7;" Command="Undo" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" />
+            <Button Style="{StaticResource Icon}" FontSize="16" Content="&#xE7A7;" Command="Undo" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="AgainButton" Content="Capture _again" Click="Again_Click" />
                 <Button x:Name="CopyButton" Content="Copy" Command="Copy" MinWidth="80" Margin="8,0,0,0"
