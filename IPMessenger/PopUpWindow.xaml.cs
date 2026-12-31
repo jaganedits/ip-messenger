@@ -18,6 +18,7 @@ public partial class PopUpWindow : Window
     {
         InitializeComponent();
         (this.reply, this.open, this.unseal) = (reply, open, unseal);
+        SourceInitialized += (_, _) => Look.Round(this);
         DataContext = from;
         Title = $"New message from {from.Name}";
         Messages.ItemsSource = lines;
@@ -57,6 +58,8 @@ public partial class PopUpWindow : Window
     void Unseal_Click(object sender, RoutedEventArgs e) => unseal((ChatLine)((FrameworkElement)sender).DataContext);
 
     void Open_Click(object sender, RoutedEventArgs e) { Close(); open(); }
+
+    void Drag(object sender, MouseButtonEventArgs e) => DragMove();
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

@@ -343,9 +343,9 @@ using (var raw = new UdpClient(any))
 
 // --- Settings
 {
-    var s = new Settings { Name = " A\nB\0 ", Group = null!, AwayAfterMinutes = -5, AutoSaveMB = 0, SaveFolder = "relative", Hotkey = "ab", Theme = "Pink", ExtraAddresses = ["5", "192.168.5.255", " 192.168.5.255", "x", null!], AwayMessages = ["", " x\r", "x", new string('y', 500)] };
+    var s = new Settings { Name = " A\nB\0 ", Group = null!, AwayAfterMinutes = -5, AutoSaveMB = 0, SaveFolder = "relative", Hotkey = "ab", Theme = "Pink", Pinned = null!, ExtraAddresses = ["5", "192.168.5.255", " 192.168.5.255", "x", null!], AwayMessages = ["", " x\r", "x", new string('y', 500)] };
     s.Tidy();
-    Check("settings are cleaned before use", s is { Name: "A B", Group: "", AwayAfterMinutes: 0, AutoSaveMB: 1, AutoSave: false, Hotkey: "", Theme: "", ExtraAddresses: ["192.168.5.255"], AwayMessages: ["x", { Length: 200 }] } && Path.IsPathFullyQualified(s.SaveFolder));
+    Check("settings are cleaned before use", s is { Name: "A B", Group: "", AwayAfterMinutes: 0, AutoSaveMB: 1, AutoSave: false, Hotkey: "", Theme: "", Pinned: [], ExtraAddresses: ["192.168.5.255"], AwayMessages: ["x", { Length: 200 }] } && Path.IsPathFullyQualified(s.SaveFolder));
     var mine = History.PathFor(24253).Replace("history", "settings").Replace(".jsonl", ".json");
     var copy = Path.ChangeExtension(mine, ".backup.json");
     try
@@ -358,8 +358,9 @@ using (var raw = new UdpClient(any))
         Check("no settings file means standard settings", Settings.Load(24253) is { PopUp: true, AwayMessages.Length: 6 });
         var t = Settings.Load(24253);
         (t.Name, t.PopUp, t.AwayMessages) = ("ஜெகன்", false, ["சாப்பாடு"]);
+        t.Pinned = ["ANN\nPC\nANN"];
         t.Save();
-        Check("settings survive a restart", Settings.Load(24253) is { Name: "ஜெகன்", PopUp: false, AwayMessages: ["சாப்பாடு"] });
+        Check("settings survive a restart", Settings.Load(24253) is { Name: "ஜெகன்", PopUp: false, Pinned: ["ANN\nPC\nANN"], AwayMessages: ["சாப்பாடு"] });
         File.WriteAllText(mine, "{ damaged");
         Check("damaged settings file: the copy is used", Settings.Load(24253) is { Name: "ஜெகன்", PopUp: false });
         File.WriteAllText(copy, "{ damaged");

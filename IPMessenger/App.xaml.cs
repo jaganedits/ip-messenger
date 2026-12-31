@@ -25,9 +25,17 @@ public partial class App : Application
             MessageWindow.Show(null, "Another program is using the clipboard. Try again.");
             return;
         }
-        button.SetCurrentValue(ContentControl.ContentProperty, "\uE73E"); // a tick for a moment
+        await ShowTick(button);
+    }
+
+    /// <summary>Instead of the button's icon, for a moment.</summary>
+    public static async Task ShowTick(Button button)
+    {
+        const string Tick = "\uE73E";
+        if (button.Content is not string icon || icon == Tick) return;
+        button.SetCurrentValue(ContentControl.ContentProperty, Tick);
         await Task.Delay(1200);
-        button.SetCurrentValue(ContentControl.ContentProperty, "\uE8C8");
+        button.SetCurrentValue(ContentControl.ContentProperty, icon);
     }
 
     /// <summary>From the menu of a picture, in every window.</summary>
@@ -83,7 +91,30 @@ public partial class App : Application
             LanClient Open(int at) => new(Environment.UserName, Environment.MachineName, key, new IPEndPoint(IPAddress.Any, at), home: port);
             LanClient client;
             try { client = Open(settings.Beside ? port + 1 : port); }
-            catch (SocketException) when (!settings.Beside) { client = Open(port + 1); } // the original is running
+            catch (SocketException) when (!settings.Beside) { client = InsteadOfOriginal() ?? Open(port + 1); }
+
+            // Two apps on one PC are two names in the list of everyone who uses the original.
+            LanClient? InsteadOfOriginal()
+            {
+                if (Desktop.Original(port) is 0) return null;
+                if (!MessageWindow.Ask(null, "The original IP Messenger is open on this PC too. Colleagues who use the original then see your name twice.\n\n"
+                    + "Close the original? You can still write with everyone who uses it. Anything not sent there yet is lost.\n\n"
+                    + "No keeps both open. You can change that later in the settings, under Network."))
+                {
+                    settings.Beside = true; // not asked again
+                    try { settings.Save(); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                    return null;
+                }
+                Desktop.Close(Desktop.Original(port)); // it may have been closed by hand meanwhile
+                for (var tries = 20; tries > 0; tries--)
+                {
+                    try { return Open(port); }
+                    catch (SocketException) { Thread.Sleep(250); }
+                }
+                return null;
+            }
+
             var window = new MainWindow(client, new History(History.PathFor(port)), settings);
             if (e.Args.Contains("hidden")) new WindowInteropHelper(window).EnsureHandle();
             else window.Show();

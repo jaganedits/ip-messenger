@@ -7,7 +7,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 ## Install
 
 1. Download `IPMessenger.exe` and put it in a folder where it can stay, for example `Documents\IPMessenger`. Nothing else is needed (64-bit Windows 10 or 11).
-2. You can keep the original IP Messenger. To always run both, open the settings of this app, then **Network**, and tick **Run together with the original IP Messenger**. Colleagues on the original then see you twice, once for each app.
+2. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and untick **Run together with the original IP Messenger**.
 3. Open `IPMessenger.exe`. Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
 4. If the Windows firewall asks, allow **Private networks**. Without this, nobody can find you.
 5. Click the gear icon, enter your name and group, and click **Save**.
@@ -17,12 +17,15 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 - **Send:** click a person, type, press Enter. Shift+Enter starts a new line.
 - **Reply:** point at a message and click the arrow next to it.
 - **Copy a message:** point at it and click the copy icon next to the arrow. The pop-up has the same icon.
+- **Forward a message:** point at it, click the envelope with the arrow, choose people and click **Send**.
+- **Pop-up:** it shows who wrote. Answer in it with Enter, or click the speech bubble to open the chat.
 - **Emoji:** click the smiley, or press the Windows key and the full stop. In the box they are black and white, once sent they have colour.
 - **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group. If you already wrote something, click another person: it comes along.
 - **Files and pictures:** use the paperclip, drop files on the chat, or paste a picture with Ctrl+V. For a whole folder, open it and click **Open** without choosing a file.
 - **Mark a screenshot:** click the capture button and choose a part of the screen. Draw a box, a line or an arrow with a note, then click **OK**. The pencil next to an attached picture does the same.
 - **Copy a screenshot:** click **Copy** while marking, or right-click a picture in the chat. Then paste it in another app.
 - **Chats and Groups:** the two icons at the top left. Groups lists people under their group.
+- **Pin a person:** open the chat and click the pin at the top right. They stay at the top of the list.
 - **Away:** click your own picture at the bottom left and choose a message.
 - **Ticks:** one = waiting, two grey = arrived, two blue = read. People on the original IP Messenger always stay grey.
 - **Light or dark:** click the gear icon and choose the **Theme**.

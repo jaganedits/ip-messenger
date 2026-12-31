@@ -27,6 +27,8 @@ public class Settings
     public bool TellOpened { get; set; } = true;
     public bool ByGroup { get; set; } = true;
     public bool ListOffline { get; set; }
+    /// <summary>People kept at the top, by <see cref="Peer.Person"/>.</summary>
+    public string[] Pinned { get; set; } = [];
     public bool ShowAddress { get; set; }
     public bool KeepHistory { get; set; } = true;
     /// <summary>Look for a new version once a day.</summary>
@@ -126,6 +128,7 @@ public class Settings
         if (Picture?.Length > LanClient.MaxPictureBytes) Picture = null;
         AwayAfterMinutes = Math.Clamp(AwayAfterMinutes, 0, 600);
         SoundFile = SoundFile?.Trim() ?? "";
+        Pinned = [.. (Pinned ?? []).Where(p => p is not null).Distinct()];
         Theme = Theme is "Light" or "Dark" ? Theme : "";
         Hotkey = Hotkey is [>= 'A' and <= 'Z'] ? Hotkey : "";
         ExtraAddresses = [.. (ExtraAddresses ?? []).Select(a => a?.Trim() ?? "").Where(IsAddress).Distinct()];

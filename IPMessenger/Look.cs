@@ -83,6 +83,9 @@ public static partial class Look
         if (new WindowInteropHelper(w).Handle is not 0 and var h) _ = DwmSetWindowAttribute(h, 35, color, 4); // Windows 10 has no such colour and leaves it
     }
 
+    /// <summary>Round corners and a shadow for a window without a title bar. Windows 10 has none and leaves it.</summary>
+    public static void Round(Window w) => _ = DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 33, 2, 4);
+
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 

@@ -140,6 +140,9 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding LastTime, Mode=OneWay}" FontSize="12" Opacity="0.7"
                                                Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Text="&#xE840;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Opacity="0.7" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" ToolTip="Pinned" AutomationProperties.Name="Pinned"
+                                               Visibility="{Binding IsPinned, Mode=OneWay, Converter={StaticResource Show}}" />
                                     <TextBlock l:Emoji.Text="{Binding ListName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <DockPanel>
@@ -170,6 +173,22 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE721;" Click="PersonHistory_Click"
                             Visibility="{Binding IsOne, Converter={StaticResource Show}}"
                             ToolTip="Search all messages with this person" AutomationProperties.Name="History with this person" />
+                    <Button DockPanel.Dock="Right" Click="Pin_Click" Visibility="{Binding IsOne, Converter={StaticResource Show}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Icon}">
+                                <Setter Property="Content" Value="&#xE718;" />
+                                <Setter Property="ToolTip" Value="Pin to the top of the list" />
+                                <Setter Property="AutomationProperties.Name" Value="Pin to the top of the list" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                        <Setter Property="Content" Value="&#xE77A;" />
+                                        <Setter Property="ToolTip" Value="Unpin" />
+                                        <Setter Property="AutomationProperties.Name" Value="Unpin" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="LeaveSeveral_Click"
                             Visibility="{Binding IsSeveral, Converter={StaticResource Show}}"
                             ToolTip="Back to one person" AutomationProperties.Name="Back to one person" />
@@ -294,6 +313,9 @@
                                                 AutomationProperties.Name="Reply to this message"
                                                 Visibility="{Binding DataContext.IsOne, ElementName=ChatPane, Converter={StaticResource Show}}" />
                                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CopyMessage}" Focusable="False" />
+                                        <Button Style="{StaticResource Icon}" Content="&#xE89C;" Width="32" Height="32" Click="Forward_Click" ToolTip="Forward this message"
+                                                AutomationProperties.Name="Forward this message"
+                                                Visibility="{Binding CanForward, Mode=OneWay, Converter={StaticResource Show}}" />
                                     </StackPanel>
                                     <ContentControl Style="{StaticResource Bubble}" ToolTip="{Binding Tip, Mode=OneWay}">
                                         <StackPanel>

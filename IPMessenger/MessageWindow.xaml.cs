@@ -25,7 +25,7 @@ public partial class MessageWindow : Window
     public static void Show(Window? owner, string text, string title = "IP Messenger") => new MessageWindow(owner, text, title, question: false).ShowDialog();
 
     /// <summary>True only for a click on Yes.</summary>
-    public static bool Ask(Window owner, string text, string title) => new MessageWindow(owner, text, title, question: true).ShowDialog() == true;
+    public static bool Ask(Window? owner, string text, string title = "IP Messenger") => new MessageWindow(owner, text, title, question: true).ShowDialog() == true;
 
     void Yes_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 }

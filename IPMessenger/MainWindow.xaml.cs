@@ -51,12 +51,14 @@ public partial class MainWindow : Window
         LoadHistory();
         peopleView = new(people) { Filter = o => o is Conversation c && (// Those selected stay in sight, so nobody gets or misses a message unnoticed.
             PeopleList.SelectedItems.Contains(c) || (FindBox.Text.Trim() != "" ? c.Matches(FindBox.Text)
-                : settings.ListOffline || c.Online || c.HasUnread || c.Opened || c.Lines.Any(l => l.IsWaiting))) };
+                : settings.ListOffline || c.Online || c.IsPinned || c.HasUnread || c.Opened || c.Lines.Any(l => l.IsWaiting))) };
         // People move by themselves when they write, come, go or change their group.
         foreach (var live in new[] { peopleView.LiveGroupingProperties, peopleView.LiveSortingProperties, peopleView.LiveFilteringProperties })
-            foreach (var name in new[] { nameof(Conversation.IsNew), nameof(Conversation.Section), nameof(Conversation.GroupKey), nameof(Conversation.Online), nameof(Conversation.Latest), nameof(Conversation.Name) }) live.Add(name);
+            foreach (var name in new[] { nameof(Conversation.IsNew), nameof(Conversation.IsPinned), nameof(Conversation.Section), nameof(Conversation.GroupKey), nameof(Conversation.Online), nameof(Conversation.Latest), nameof(Conversation.Name) }) live.Add(name);
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.HasUnread));
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.Opened));
+        peopleView.LiveSortingProperties.Add(nameof(Conversation.GroupPlace));
+        peopleView.LiveSortingProperties.Add(nameof(Conversation.SortKey));
         (peopleView.IsLiveGrouping, peopleView.IsLiveSorting, peopleView.IsLiveFiltering) = (true, true, true);
         ArrangePeople();
         PeopleList.ItemsSource = peopleView;
@@ -254,7 +256,7 @@ public partial class MainWindow : Window
             Notify(null, "Hotkey not available", $"Another program already uses Ctrl+Alt+{settings.Hotkey}. Choose another letter in Settings.");
     }
 
-    /// <summary>New messages on top, then the groups: our own first and people without one last. Those online come first, then the newest chat, then by name.</summary>
+    /// <summary>New messages on top, then those pinned, then the groups: our own first and people without one last. Those online come first, then the newest chat, then by name.</summary>
     void ArrangePeople()
     {
         Conversation.ShowAddress = settings.ShowAddress;
@@ -270,8 +272,9 @@ public partial class MainWindow : Window
             {
                 peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.Section), null, StringComparison.CurrentCultureIgnoreCase));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupPlace), ListSortDirection.Ascending));
-                peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupKey), ListSortDirection.Ascending));
+                peopleView.SortDescriptions.Add(new(nameof(Conversation.SortKey), ListSortDirection.Ascending));
             }
+            else peopleView.SortDescriptions.Add(new(nameof(Conversation.IsPinned), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Online), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Latest), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Name), ListSortDirection.Ascending));
@@ -281,7 +284,7 @@ public partial class MainWindow : Window
     void KeepOrder()
     {
         if (peopleView.IsLiveSorting != true || Mouse.LeftButton == MouseButtonState.Pressed) return;
-        var places = peopleView.Cast<Conversation>().Select(c => (!c.IsNew, settings.ByGroup ? c.GroupPlace : 0)).ToList();
+        var places = peopleView.Cast<Conversation>().Select(c => (!c.IsNew, settings.ByGroup ? c.GroupPlace : c.IsPinned ? 0 : 1)).ToList();
         if (!places.SequenceEqual(places.Order())) peopleView.Refresh();
     }
 
@@ -420,7 +423,7 @@ public partial class MainWindow : Window
         // What waits is not handed to a new key by itself. It stays in its own chat, to be cancelled or sent again.
         var c = people.FirstOrDefault(x => x.Peer.Key == p.Key) ?? people.FirstOrDefault(x => x.Peer.Person == p.Person
             && (p.EndPoint.Address.Equals(System.Net.IPAddress.None) || (x.Online ? x.Peer.EndPoint.Address.Equals(p.EndPoint.Address) : !x.Lines.Any(l => l.IsWaiting))));
-        if (c is null) people.Add(c = new Conversation(p, online: false));
+        if (c is null) people.Add(c = new Conversation(p, online: false) { IsPinned = settings.Pinned.Contains(p.Person) });
         return c;
     }
 
@@ -429,12 +432,28 @@ public partial class MainWindow : Window
         var c = Find(p);
         if (c.Online && c.Peer.Key != p.Key) return; // the chat goes on with their other app
         if (client.OtherApp(p) is { } other) { SetPeer(c, other, online: true); return; }
-        if (c.Lines.Count == 0 && !PeopleList.SelectedItems.Contains(c)) people.Remove(c);
+        if (c.Lines.Count == 0 && !c.IsPinned && !PeopleList.SelectedItems.Contains(c)) people.Remove(c);
         else SetPeer(c, p, online: false);
+    }
+
+    void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { IsSeveral: false } c) return;
+        c.IsPinned = !c.IsPinned;
+        SavePin(c.Peer.Person, c.IsPinned ? c.Peer.Person : null);
+        PeopleList.ScrollIntoView(c);
+    }
+
+    void SavePin(string before, string? now)
+    {
+        settings.Pinned = [.. settings.Pinned.Where(p => p != before && p != now), .. now is null ? Array.Empty<string>() : [now]];
+        try { settings.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // it works now, only not after the next start
     }
 
     void SetPeer(Conversation c, Peer p, bool online)
     {
+        if (c.IsPinned && c.Peer.Person != p.Person) SavePin(c.Peer.Person, p.Person); // they changed their name
         c.SetPeer(p, online);
         if (Current == several) { listIsStale = true; several.Choose(Chosen); }
         PeopleHeader.Text = $"{people.Count(x => x.Online)} online";
@@ -465,7 +484,8 @@ public partial class MainWindow : Window
                 .GroupBy(k => k.Any(e => e.Mine && e.Status == ChatLine.Waiting) ? k.Key : History.PeerOf(k.Last()).Person, (_, keys) => keys.SelectMany(k => k).OrderBy(e => e.Time).ToList()))
             {
                 var last = g.Last();
-                var c = new Conversation(History.PeerOf(last), online: false);
+                var peer = History.PeerOf(last);
+                var c = new Conversation(peer, online: false) { IsPinned = settings.Pinned.Contains(peer.Person) };
                 foreach (var e in Recent(g))
                 {
                     c.Add(e.Mine && e.Status == ChatLine.Waiting ? StillWaiting(c, e) : Saved(e));
@@ -799,9 +819,9 @@ public partial class MainWindow : Window
     void Group_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not CollectionViewGroup group) return;
-        // Also those of the group who are listed under the new messages now.
+        // Also those of the group who are listed above the groups now.
         var chosen = group.Items.OfType<Conversation>().ToList();
-        if (!Equals(group.Name, Conversation.NewSection))
+        if (group.Name is not (Conversation.NewSection or Conversation.PinnedSection))
             chosen = [.. peopleView.Cast<Conversation>().Where(c => c.GroupKey == chosen[0].GroupKey)];
         Choose([.. chosen.Where(c => !client.IsMe(c.Peer))]);
         Input.Focus();
@@ -845,7 +865,7 @@ public partial class MainWindow : Window
             var to = Chosen;
             if (to.Select(x => Problem(x, text, files)).FirstOrDefault(p => p is not null) is { } why)
                 MessageWindow.Show(this, $"{why}\n\nNothing was sent. Hold Ctrl and click a person to leave them out.", Title);
-            else if (to.Count > 0) await SendToAsync(c, to, text, files);
+            else if (to.Count > 0) await SendToAsync(c, to, text, files, SealBox.IsChecked == true);
             return;
         }
         if (c.ReplyTo is { } line) text = ChatLine.Reply(line.Mine ? settings.Name : c.Name, line, text);
@@ -896,26 +916,49 @@ public partial class MainWindow : Window
             return;
         }
         var pick = new PickPeopleWindow(able, c.IsSeveral ? Chosen : [c], files.Length > 0) { Owner = this };
-        if (pick.ShowDialog() == true) await SendToAsync(c, pick.Chosen, text, files);
+        if (pick.ShowDialog() == true) await SendToAsync(c, pick.Chosen, text, files, SealBox.IsChecked == true);
     }
 
-    /// <summary>Sends what was written in this chat to everyone chosen, each in their own chat.</summary>
-    async Task SendToAsync(Conversation c, List<Conversation> chosen, string text, FileItem[] files)
+    async void Forward_Click(object sender, RoutedEventArgs e)
     {
-        var seal = SealBox.IsChecked == true;
+        if (sender is not Button { DataContext: ChatLine { Hidden: false } line } button) return;
+        if (line.Files.Any(f => f.Path == ""))
+        {
+            MessageWindow.Show(this, "Save the attached files first, then forward the message.", Title);
+            return;
+        }
+        FileItem[] files = [.. line.Files];
+        var able = people.Where(x => !client.IsMe(x.Peer) && Problem(x, line.Body, files) is null).ToList();
+        if (able.Count == 0)
+        {
+            MessageWindow.Show(this, "There is nobody to forward it to.", Title);
+            return;
+        }
+        var pick = new PickPeopleWindow(able, [], files.Length > 0) { Owner = this, Title = "Forward to" };
+        if (pick.ShowDialog() != true || !await SendToAsync(null, pick.Chosen, line.Body, files, SealBox.IsChecked == true || line.Sealed)) return;
+        await App.ShowTick(button);
+    }
+
+    /// <summary>Sends to everyone chosen, each in their own chat. False if someone cannot get it.</summary>
+    /// <param name="writtenIn">Its text box and attachments are cleared. Null when forwarding.</param>
+    async Task<bool> SendToAsync(Conversation? writtenIn, List<Conversation> chosen, string text, FileItem[] files, bool seal)
+    {
         List<(Conversation To, FileItem[] Files)> parcels;
         try { parcels = [.. chosen.Select(x => (x, files.Select(f => FileItem.Offer(x.NextFileId++, f.Path, f.Picture)).ToArray()))]; } // progress is per person
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             MessageWindow.Show(this, $"An attached file can no longer be read, so nothing was sent.\n\n{ex.Message}", Title);
-            return;
+            return false;
         }
-        Input.Clear();
-        c.Attached.Clear();
-        var note = new ChatLine(true, string.Join("\n", files.Select(f => $"Attached: {f.Label}").Prepend(text).Where(s => s != "")), []) { Status = "Sending…" };
-        if (c.IsSeveral)
+        if (writtenIn is not null)
         {
-            c.Add(note);
+            Input.Clear();
+            writtenIn.Attached.Clear();
+        }
+        var note = new ChatLine(true, string.Join("\n", files.Select(f => $"Attached: {f.Label}").Prepend(text).Where(s => s != "")), []) { Status = "Sending…" };
+        if (writtenIn is { IsSeveral: true })
+        {
+            writtenIn.Add(note);
             Scroller.ScrollToEnd();
         }
         var results = await Task.WhenAll(parcels.Select(x => DeliverAsync(x.To, text, x.Files, seal, toSeveral: chosen.Count > 1)));
@@ -924,6 +967,7 @@ public partial class MainWindow : Window
         note.Status = $"Sent to {chosen.Count - missed.Count - waiting.Count}" + (waiting.Count > 0 ? $" · {string.Join(", ", waiting)} later, when online" : "");
         if (missed.Count > 0)
             MessageWindow.Show(this, $"Not sent to: {string.Join(", ", missed)}\n\nThe reason is in their chats.", Title);
+        return missed.Count == 0;
     }
 
     /// <summary>Why this can't be sent, or null.</summary>
@@ -1154,10 +1198,15 @@ public class Conversation : INotifyPropertyChanged
     public bool IsNew { get; set { if (field == value) return; field = value; Changed(); } }
     public const string NewSection = "New messages";
     /// <summary>The heading in the list.</summary>
-    public string Section => IsNew ? NewSection : GroupName;
+    public string Section => IsNew ? NewSection : IsPinned ? PinnedSection : GroupName;
+    /// <summary>The user keeps them at the top.</summary>
+    public bool IsPinned { get; set { if (field == value) return; field = value; Changed(); } }
+    public const string PinnedSection = "Pinned";
+    /// <summary>Those pinned are not sorted by group.</summary>
+    public string SortKey => IsPinned ? "" : GroupKey;
     public DateTime Latest => Lines.LastOrDefault()?.Time ?? DateTime.MinValue;
     public static string OwnGroup { get; set; } = "";
-    public int GroupPlace => !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
+    public int GroupPlace => IsPinned ? -1 : !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
     public static bool ShowAddress { get; set; }
 
     /// <summary>Not a person, but a message being written to several.</summary>
@@ -1239,6 +1288,7 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public string Quote { get; } = Split(text).Quote;
     public bool HasQuote => Quote != "" && !Hidden;
     public bool HasText => Body != "" && !Hidden;
+    public bool CanForward => HasText || ShownFiles.Count > 0;
     /// <summary>It has links or emoji, which a plain text box cannot show.</summary>
     public bool IsRich { get; } = Links.In(Split(text).Body) || Emoji.In(Split(text).Body);
     public string Summary => Hidden ? "Sealed message" : string.Join("\n", Files.Select(f => f.Label).Prepend(Body).Where(s => s != ""));

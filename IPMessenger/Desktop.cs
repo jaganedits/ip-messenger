@@ -38,6 +38,19 @@ static partial class Desktop
     }
     public const int HotkeyMessage = 0x312;
 
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string kind, string? title);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint w, nint l);
+
+    /// <summary>The hidden main window of the original IP Messenger on this port. 0 if it is not running.</summary>
+    public static nint Original(int port) => FindWindow(port == LanClient.DefaultPort ? "ipmsg_class" : $"ipmsg_class_{port}", null);
+
+    /// <summary>Asks a program to close, as its own installer does. It tells the others that it leaves.</summary>
+    public static void Close(nint window) => PostMessage(window, 0x10, 0, 0);
+
     /// <summary>Plays a .wav file, or the Windows sound if there is none or it is unusable. False if it was unusable.</summary>
     public static bool Play(string file)
     {
