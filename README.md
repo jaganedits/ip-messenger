@@ -44,7 +44,7 @@ Version 1.0.2 and older don't have this button. To update by hand:
 3. Open it again.
 
 Your messages, pictures and settings stay. They are in `Documents\IP Messenger`, not in the `.exe`.
-Your version is shown in the settings, next to **Check for updates**.
+Your version is shown in the settings, next to **Check for updates**. What is new in it is on the **About** page there.
 
 ## For developers
 

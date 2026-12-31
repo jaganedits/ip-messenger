@@ -136,13 +136,34 @@
                 </StackPanel>
             </TabItem>
             <TabItem Header="About">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="4,12">
                     <TextBlock Text="IP Messenger" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock x:Name="VersionNote" Style="{StaticResource Note}" Margin="0,2,0,0" />
                     <TextBlock Text="Developer" FontWeight="SemiBold" Margin="0,24,0,0" />
                     <TextBlock Text="Jagan Murugaiyan" Margin="0,6,0,0" />
                     <TextBlock l:Links.Text="https://www.linkedin.com/in/jaganedits/" Margin="0,4,0,0" />
+                    <ItemsControl ItemsSource="{x:Static l:Updates.WhatsNew}" Focusable="False" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,16,0,0">
+                                    <TextBlock Text="{Binding Version, StringFormat=New in version {0}}" FontWeight="SemiBold" />
+                                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <BulletDecorator Margin="0,6,0,0">
+                                                    <BulletDecorator.Bullet><TextBlock Text="•" /></BulletDecorator.Bullet>
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="10,0,12,0" />
+                                                </BulletDecorator>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

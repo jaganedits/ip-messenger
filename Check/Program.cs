@@ -255,6 +255,7 @@ using (var raw = new UdpClient(any))
     Check("the same or an older version is not offered", Updates.Read(Answer("v1.0.3", "\"sha256:ab\""), new(1, 0, 3)) is null && Updates.Read(Answer("v1.0.2", "null"), new(1, 0, 3)) is null);
     Check("answers without version, file or checksum are refused", Refused("<html>") && Refused("{}") && Refused(Answer("new", "null")) && Refused(Answer("v2.0.0", "null")) && Refused("""{ "tag_name": "v2.0.0", "assets": [] }"""));
 
+    Check("the About page tells what is new in this version", Updates.WhatsNew[0] is { Items.Length: > 0 } news && news.Version == $"{Updates.Current}");
     using var web = new HttpListener { Prefixes = { "http://localhost:24254/" } };
     web.Start();
     byte[] program = [.. Enumerable.Range(0, 300_000).Select(i => (byte)i)];

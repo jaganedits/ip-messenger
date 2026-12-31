@@ -45,6 +45,26 @@ public static class Updates
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { throw new IOException("GitHub cannot be reached. Check the internet connection.", e); }
     }
 
+    /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
+    public static News[] WhatsNew { get; } =
+    [
+        new("1.0.13",
+            "This list: the About page shows what is new in each version."),
+        new("1.0.12",
+            "The pop-up shows the person's picture and name, with a box to reply.",
+            "Forward a message, a picture or a file: point at it and click the envelope with the arrow.",
+            "Pin people to the top of the list, with the pin at the top right of their chat.",
+            "If the original IP Messenger is open too, the app offers to close it, so nobody sees you twice."),
+        new("1.0.11",
+            "Copy a message with one click, in the chat and in the pop-up.",
+            "A reply to a sealed message shows its text once it was opened.",
+            "Questions and error messages have the app's own look."),
+        new("1.0.10",
+            "Choose light or dark in the settings.",
+            "Copy a screenshot, or a picture in the chat, to paste it in another app.")
+    ];
+    public record News(string Version, params string[] Items);
+
     /// <summary>GitHub's answer about the newest release.</summary>
     public static Release? Read(string json, Version current)
     {
