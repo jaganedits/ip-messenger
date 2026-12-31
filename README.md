@@ -24,9 +24,11 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 ## Update
 
-The app tells you when there is a new version. You can also look yourself: click the gear icon, then **Check for updates**, then **Update**. The app closes and opens again by itself.
+When there is a new version, a button for it stays below the list of people. Click it, and the app updates, closes and opens again by itself. You can also look yourself: click the gear icon, then **Check for updates**, then **Update**.
 
-Version 1.0.2 and older don't have this button. Update them by hand once:
+If the update fails, do it by hand, as below.
+
+Version 1.0.2 and older don't have this button. To update by hand:
 
 1. Right-click the app's icon near the clock and choose **Exit**.
 2. Download the new `IPMessenger.exe` and replace the old file, in the same folder.

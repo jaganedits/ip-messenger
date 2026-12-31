@@ -255,7 +255,7 @@ using (var raw = new UdpClient(any))
     using var web = new HttpListener { Prefixes = { "http://localhost:24254/" } };
     web.Start();
     byte[] program = [.. Enumerable.Range(0, 300_000).Select(i => (byte)i)];
-    _ = Task.Run(async () => { while (true) { var x = await web.GetContextAsync(); if (x.Request.RawUrl != "/x") x.Response.StatusCode = 404; else await x.Response.OutputStream.WriteAsync(program); x.Response.Close(); } });
+    _ = Task.Run(async () => { while (true) { var x = await web.GetContextAsync(); if (x.Request.RawUrl == "/stuck") { x.Response.ContentLength64 = 9999; x.Response.OutputStream.Write(program, 0, 99); x.Response.OutputStream.Flush(); continue; } if (x.Request.RawUrl != "/x") x.Response.StatusCode = 404; else await x.Response.OutputStream.WriteAsync(program); x.Response.Close(); } });
     var to = Path.GetTempFileName();
     async Task<bool> Fetch(string url, string sum)
     {
@@ -265,6 +265,8 @@ using (var raw = new UdpClient(any))
     var right = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(program)).ToLowerInvariant();
     Check("a new version is downloaded whole", await Fetch("http://localhost:24254/x", right) && File.ReadAllBytes(to).SequenceEqual(program));
     Check("a damaged download is refused and removed", !await Fetch("http://localhost:24254/x", "00" + right[2..]) && !File.Exists(to));
+    Updates.Patience = TimeSpan.FromSeconds(1);
+    Check("a download that stands still is given up", await Within(Fetch("http://localhost:24254/stuck", right), 5000) && !File.Exists(to));
     Check("a failed download is reported", !await Fetch("http://localhost:24254/none", right) && !File.Exists(to));
 }
 

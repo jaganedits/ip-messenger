@@ -86,7 +86,7 @@ public partial class MainWindow : Window
         tray.BalloonTipClicked += (_, _) =>
         {
             BringBack();
-            if (aboutUpdate) OpenSettings();
+            if (aboutUpdate) OpenSettings(update: true);
             if (notified is not null) Select(notified);
         };
 
@@ -133,9 +133,10 @@ public partial class MainWindow : Window
             if (client.WaitingFiles is > 0 and var n)
                 e.Cancel = MessageBox.Show(this, $"{n} attached file(s) have not been saved by the other person yet. If you close now, they can no longer get them.\n\nClose anyway?",
                     Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+            if (restart && !e.Cancel) e.Cancel = !StartNew(); // it waits until this app has closed
             exiting = !e.Cancel;
         };
-        Closed += (_, _) => { tray.Dispose(); client.Dispose(); if (restart) StartNew(); Application.Current.Shutdown(); }; // pop-ups may still be open
+        Closed += (_, _) => { tray.Dispose(); client.Dispose(); Application.Current.Shutdown(); }; // pop-ups may still be open
         updateTimer.Tick += (_, _) => LookForUpdate();
         updateTimer.Start();
         Activated += (_, _) =>
@@ -286,13 +287,16 @@ public partial class MainWindow : Window
 
     void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
-    void OpenSettings()
+    void UpdateBar_Click(object sender, RoutedEventArgs e) => OpenSettings(update: true);
+
+    /// <param name="update">Install the new version at once. The settings show how far it is.</param>
+    void OpenSettings(bool update = false)
     {
         if (OwnedWindows.Cast<Window>().FirstOrDefault(w => w is not HistoryWindow) is { } open) { open.Activate(); return; }
         // "accounts" and "Accounts" are one group: show it as most people write it.
         var groups = people.Where(c => c.HasGroup).GroupBy(c => c.GroupKey).OrderBy(g => g.Key)
             .Select(g => g.GroupBy(c => c.GroupName).MaxBy(n => n.Count())!.Key);
-        var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this };
+        var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this, UpdateNow = update };
         if (window.ShowDialog() != true) return;
         client.Picture = settings.Picture;
         ShowStatuses();
@@ -312,13 +316,18 @@ public partial class MainWindow : Window
         restart = false; // still here: the user chose not to close
     }
 
-    void StartNew()
+    /// <summary>False if Windows does not let it start. Then this app stays open.</summary>
+    bool StartNew()
     {
-        try { Updates.StartDownloaded(settings.Port); }
-        catch (Win32Exception ex) { MessageBox.Show($"The new version could not be started. You can open the app as before.\n\n{ex.Message}", Title); }
+        try { Updates.StartDownloaded(settings.Port); return true; }
+        catch (Win32Exception ex)
+        {
+            MessageBox.Show(this, $"The new version could not be started, so this one stays open. An antivirus program may have stopped it.\n\n{ex.Message}", Title);
+            return false;
+        }
     }
 
-    /// <summary>Once a day. Says nothing if there is no internet.</summary>
+    /// <summary>Every few hours. Says nothing if there is no internet, but tries again sooner.</summary>
     async void LookForUpdate()
     {
         updateTimer.Interval = TimeSpan.FromHours(3);
@@ -333,7 +342,7 @@ public partial class MainWindow : Window
             Notify(null, $"Version {r.Version} is available", "Click here to update.");
             aboutUpdate = true;
         }
-        catch (IOException) { }
+        catch (IOException) { updateTimer.Interval = TimeSpan.FromMinutes(30); }
     }
 
     /// <summary>Adds the messages of the original IP Messenger. Returns what happened, to show.</summary>

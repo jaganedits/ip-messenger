@@ -45,7 +45,8 @@ public partial class App : Application
             try { Updates.TakePlace(port); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                MessageBox.Show($"The new version could not be installed. You can open the app as before.\n\n{ex.Message}", "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Updates.StartOld(port);
+                MessageBox.Show($"The new version could not be installed, so the app opens as before.\n\n{ex.Message}", "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             Shutdown();
             return;

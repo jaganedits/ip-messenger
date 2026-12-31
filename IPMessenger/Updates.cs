@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -37,6 +38,10 @@ public static class Updates
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             return Found = Read(await web.GetStringAsync(Latest, stop.Token), Current);
         }
+        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            throw new IOException("GitHub gets too many questions from this network. Try again in an hour.", e); // 60 an hour for the whole office
+        }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { throw new IOException("GitHub cannot be reached. Check the internet connection.", e); }
     }
 
@@ -56,6 +61,9 @@ public static class Updates
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { throw new IOException("The answer from GitHub cannot be used.", e); }
     }
 
+    /// <summary>How long a download may stand still.</summary>
+    public static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(30);
+
     public static Task DownloadAsync(Release r, IProgress<int> percent, CancellationToken stop) => DownloadAsync(r, Downloaded, percent, stop);
 
     /// <exception cref="IOException">Nothing is left behind.</exception>
@@ -63,16 +71,19 @@ public static class Updates
     {
         try
         {
-            using var answer = await web.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, stop);
+            using var still = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            still.CancelAfter(Patience);
+            using var answer = await web.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, still.Token);
             answer.EnsureSuccessStatusCode();
             var size = answer.Content.Headers.ContentLength ?? 0;
             using var sum = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            await using (var from = await answer.Content.ReadAsStreamAsync(stop))
+            await using (var from = await answer.Content.ReadAsStreamAsync(still.Token))
             await using (var file = File.Create(to))
             {
                 var part = new byte[1 << 17];
-                for (int n; (n = await from.ReadAsync(part, stop)) > 0;)
+                for (int n; (n = await from.ReadAsync(part, still.Token)) > 0;)
                 {
+                    still.CancelAfter(Patience);
                     sum.AppendData(part, 0, n);
                     await file.WriteAsync(part.AsMemory(0, n), stop);
                     if (size > 0) percent.Report((int)(file.Length * 100 / size));
@@ -84,22 +95,31 @@ public static class Updates
         catch (Exception e)
         {
             Remove(to);
-            if (e is HttpRequestException) throw new IOException("The download stopped. Check the internet connection and try again.", e);
+            if (e is HttpRequestException || e is OperationCanceledException && !stop.IsCancellationRequested) throw new IOException("The download stopped. Check the internet connection and try again.", e);
             if (e is UnauthorizedAccessException) throw new IOException($"The new version cannot be saved in {Path.GetDirectoryName(to)}.", e);
             throw;
         }
     }
 
-    /// <summary>To call when this app is closing.</summary>
+    /// <summary>To call just before this app closes.</summary>
     public static void StartDownloaded(int port) => Process.Start(Downloaded, [$"{port}", AfterUpdate]);
+
+    /// <summary>For the new version, when it cannot take its place, so that nobody is left without the app.</summary>
+    public static void StartOld(int port)
+    {
+        try { Process.Start(Place, [$"{port}", AfterUpdate]); }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
 
     /// <summary>True for a new version that is not in its place yet.</summary>
     public static bool IsDownloaded => Target.EndsWith(".new.exe", StringComparison.OrdinalIgnoreCase);
 
+    static string Place => Target[..^".new.exe".Length] + ".exe";
+
     /// <summary>Takes the place of the old version, which has closed, and starts from there.</summary>
     public static void TakePlace(int port)
     {
-        var place = Target[..^".new.exe".Length] + ".exe";
+        var place = Place;
         var copy = place + ".tmp"; // so there is always a whole file, even if the power fails now
         File.Copy(Target, copy, overwrite: true);
         for (var tries = 40; ; tries--)

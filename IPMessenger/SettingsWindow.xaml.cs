@@ -46,6 +46,7 @@ public partial class SettingsWindow : Window
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
         UpdatesBox.IsChecked = settings.CheckUpdates;
         ShowUpdate();
+        ContentRendered += (_, _) => { if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
         Closed += (_, _) => closed.Cancel();
     }
 
@@ -117,6 +118,9 @@ public partial class SettingsWindow : Window
         Dispatcher.BeginInvoke(() => box.Focus()); // once the page is shown
     }
 
+    /// <summary>Update as soon as the window is open.</summary>
+    public bool UpdateNow { get; init; }
+
     /// <summary>The new version is ready, so the app has to close.</summary>
     public bool Restart { get; private set; }
     readonly CancellationTokenSource closed = new();
@@ -134,12 +138,13 @@ public partial class SettingsWindow : Window
         UpdateButton.IsEnabled = false;
         try
         {
-            if (Updates.Found is not { } r)
+            if (Updates.Found is null)
             {
                 UpdateNote.Text = "Looking…";
-                ShowUpdate(await Updates.FindAsync() is null ? $"You have version {Updates.Current}, the newest one." : null);
-                return;
+                var newest = await Updates.FindAsync() is null;
+                if (newest || !UpdateNow) { ShowUpdate(newest ? $"You have version {Updates.Current}, the newest one." : null); return; }
             }
+            var r = Updates.Found!;
             await Updates.DownloadAsync(r, new Progress<int>(p => { if (!UpdateButton.IsEnabled) UpdateNote.Text = $"Downloading version {r.Version}: {p}%"; }), closed.Token);
             if (!Store()) { ShowUpdate(); return; }
             Restart = true;

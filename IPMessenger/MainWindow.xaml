@@ -78,7 +78,7 @@
                 <TextBlock x:Name="FindHint" Text="Search people" Opacity="0.7" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Grid>
             <TextBlock x:Name="NobodyFound" DockPanel.Dock="Top" Text="Nobody found." Opacity="0.7" Margin="8,0,0,8" Visibility="Collapsed" />
-            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="Settings_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="Collapsed"
+            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="UpdateBar_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="Collapsed"
                     Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
             <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
