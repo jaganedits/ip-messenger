@@ -58,6 +58,7 @@
 
         <!-- A whole row that switches something on or off. The Tag is the note below, the Padding leaves room for a box before the switch. -->
         <Style TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
             <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Template">
@@ -133,6 +134,7 @@
         </Style>
 
         <Style TargetType="TabItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
             <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Template">
@@ -169,7 +171,7 @@
                     <Border Grid.Column="1" Background="{DynamicResource ListBoxBackground}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="12,0,0,0"
                             KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
                         <DockPanel>
-                            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,12" KeyboardNavigation.TabIndex="2">
+                            <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,12" KeyboardNavigation.TabIndex="2">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Content="Cancel" IsCancel="True" MinWidth="88" />
                                     <Button Content="Save" IsDefault="True" Click="Save_Click" MinWidth="88" Margin="8,0,0,0" Background="{DynamicResource AccentFillColorDefaultBrush}"
@@ -440,7 +442,7 @@
                             </StackPanel>
                         </DockPanel>
                         <Border Style="{StaticResource Between}" />
-                        <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions" Tag="Looks on GitHub every 3 hours" />
+                        <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions" Tag="Looks on GitHub every 3 hours" Click="Updates_Click" />
                         <Border Style="{StaticResource Between}" />
                         <DockPanel Style="{StaticResource Row}">
                             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center"><Hyperlink Foreground="{DynamicResource Link}" NavigateUri="https://www.linkedin.com/in/jaganedits/" RequestNavigate="Link_RequestNavigate">LinkedIn</Hyperlink></TextBlock>

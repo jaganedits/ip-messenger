@@ -134,6 +134,8 @@ public class FileItem : INotifyPropertyChanged
 
     public string Label => Picture ? $"Picture ({Human(Size)})" : IsFolder ? $"{Name} (folder)" : $"{Name} ({Human(Size)})";
     public string Title => Picture ? "Picture" : Name;
+    /// <summary>Where it is, for those who want to know.</summary>
+    public string Place => Incoming && State == FileState.Done ? Path : Title;
     /// <summary>What its icon says. Empty = a page without letters.</summary>
     public string Kind => !IsFolder && System.IO.Path.GetExtension(Name) is { Length: > 1 and <= 5 } e ? e[1..].ToUpperInvariant() : "";
     public string KindColor => IsFolder ? "#D99A1C" : Picture ? "#7E57C2" : Kind switch
@@ -164,7 +166,7 @@ public class FileItem : INotifyPropertyChanged
     {
         (true, FileState.Waiting) => "",
         (true, FileState.Moving) => "Receiving " + Amount,
-        (true, FileState.Done) => "Saved to " + System.IO.Path.GetDirectoryName(Path),
+        (true, FileState.Done) => "Saved",
         (true, _) => Error,
         (_, FileState.Waiting) => "Waiting for them to save it. Keep this app open.",
         (_, FileState.Moving) => "Sending " + Amount,

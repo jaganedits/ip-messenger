@@ -49,7 +49,7 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="{Binding Action}" Click="File_Click" Margin="12,0,0,0"
                                     VerticalAlignment="Center" Visibility="{Binding HasAction, Converter={StaticResource Show}}" />
                             <StackPanel VerticalAlignment="Center" MinWidth="150">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Place}" />
                                 <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Style="{StaticResource Meta}"
                                            AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
@@ -152,12 +152,13 @@
                     </UniformGrid>
                 </StackPanel>
             </Border>
-            <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended" BorderThickness="0" Padding="0" Background="Transparent"
+            <ListBox x:Name="PeopleList" FocusVisualStyle="{x:Null}" AutomationProperties.Name="People" SelectionMode="Extended" BorderThickness="0" Padding="0" Background="Transparent"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
                      SelectionChanged="People_SelectionChanged">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
                         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />

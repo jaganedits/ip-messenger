@@ -191,7 +191,16 @@ using (var raw = new UdpClient(any))
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(
             System.Windows.Media.Imaging.BitmapSource.Create(600, 300, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, noise, 1800)) } };
         using (var f = File.Create(file)) png.Save(f);
-        var face = Pictures.MakeFace(file);
+        var opened = Pictures.Open(file);
+        var face = Pictures.MakeFace(opened);
+        // Red with blue ends. All of it is in the circle at first, and closer there is only red.
+        var ends = new byte[400 * 100 * 3];
+        for (var i = 0; i < 400 * 100; i++) ends[i * 3 + (i % 400 is < 60 or >= 340 ? 0 : 2)] = 255;
+        var wide = System.Windows.Media.Imaging.BitmapSource.Create(400, 100, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, ends, 1200);
+        (int Red, int Blue) At(byte[] jpeg, int x, int y) { var p = new byte[4]; new System.Windows.Media.Imaging.FormatConvertedBitmap((System.Windows.Media.Imaging.BitmapSource)Pictures.Face(jpeg)!, System.Windows.Media.PixelFormats.Bgr32, null, 0).CopyPixels(new System.Windows.Int32Rect(x, y, 1, 1), p, 4, 0); return (p[2], p[0]); }
+        Check("the whole picture fits in the circle at first", At(Pictures.MakeFace(wide), 7, 64) is { Blue: > 200, Red: < 60 } && At(Pictures.MakeFace(wide), 64, 64) is { Red: > 200, Blue: < 60 });
+        Check("closer, only the middle is left", At(Pictures.MakeFace(wide, 4.2), 7, 64) is { Red: > 200, Blue: < 60 });
+        Check("a picture cannot be moved out of the circle", Pictures.Within(wide, 1, new(9, 9)) is { X: < 0.02, Y: < 0.4 } && Pictures.Within(wide, 4.2, new(9, 0)).X is > 1.4 and < 1.6);
         Check("profile picture is made small and square", face.Length <= LanClient.MaxPictureBytes && Pictures.Face(face) is System.Windows.Media.Imaging.BitmapSource { PixelWidth: 128, PixelHeight: 128 });
         b.Picture = face;
         a.Announce();
@@ -204,7 +213,7 @@ using (var raw = new UdpClient(any))
         Check("removed profile picture disappears", await Until(2) && faces[1] is null);
         File.WriteAllText(file, "not a picture");
         var noFace = false;
-        try { Pictures.MakeFace(file); } catch (IOException) { noFace = true; }
+        try { Pictures.Open(file); } catch (IOException) { noFace = true; }
         Check("bad picture files are refused", noFace && Pictures.Face([1, 2, 3]) is null && Pictures.Face(null) is null);
     }
     finally { File.Delete(file); a.PictureReceived -= Got; }

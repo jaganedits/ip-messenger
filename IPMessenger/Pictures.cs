@@ -47,11 +47,10 @@ public static class Pictures
         catch (Exception) { return null; } // damaged pictures fail in many different ways
     }
 
-    /// <summary>Makes a small square profile picture of any picture file.</summary>
+    /// <summary>Any picture file, upright, and no larger than a profile picture needs.</summary>
     /// <exception cref="IOException">It is not a usable picture.</exception>
-    public static byte[] MakeFace(string path)
+    public static BitmapSource Open(string path)
     {
-        const int side = 128;
         try
         {
             using var file = File.OpenRead(path);
@@ -60,24 +59,59 @@ public static class Pictures
             object? turned = null;
             try { turned = (frame.Metadata as BitmapMetadata)?.GetQuery("System.Photo.Orientation"); }
             catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException) { }
-            var upright = new TransformedBitmap(frame, new RotateTransform(turned switch { (ushort)3 => 180, (ushort)6 => 90, (ushort)8 => 270, _ => 0 }));
-            var drawing = new DrawingVisual();
-            RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.HighQuality);
-            using (var d = drawing.RenderOpen())
-            {
-                d.DrawRectangle(Brushes.White, null, new(0, 0, side, side)); // JPEG has no transparency
-                d.DrawRectangle(new ImageBrush(upright) { Stretch = Stretch.UniformToFill }, null, new(0, 0, side, side));
-            }
-            var small = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
-            small.Render(drawing);
-            for (var quality = 90; ; quality -= 20)
-            {
-                using var result = new MemoryStream();
-                new JpegBitmapEncoder { QualityLevel = quality, Frames = { BitmapFrame.Create(small) } }.Save(result);
-                if (result.Length <= LanClient.MaxPictureBytes || quality <= 10) return result.ToArray();
-            }
+            var change = new TransformGroup { Children = { new RotateTransform(turned switch { (ushort)3 => 180, (ushort)6 => 90, (ushort)8 => 270, _ => 0 }) } };
+            var smaller = Math.Min(1, 1200.0 / Math.Max(frame.PixelWidth, frame.PixelHeight));
+            // One side of a very long picture may not become nothing.
+            change.Children.Insert(0, new ScaleTransform(Math.Max(smaller, 1.0 / frame.PixelWidth), Math.Max(smaller, 1.0 / frame.PixelHeight)));
+            var picture = new CachedBitmap(new TransformedBitmap(frame, change), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            picture.Freeze();
+            return picture;
         }
         catch (Exception ex) when (ex is not (IOException or OutOfMemoryException)) { throw new IOException("This file is not a picture that can be used.", ex); }
+    }
+
+    /// <summary>The size at which all of the picture, with its corners, is in a circle that is 1 wide.</summary>
+    static double Whole(BitmapSource p) => 1 / Math.Sqrt((double)p.PixelWidth * p.PixelWidth + (double)p.PixelHeight * p.PixelHeight);
+
+    /// <summary>The largest zoom: three times as close as when the picture fills the circle.</summary>
+    public static double Closest(BitmapSource p) => 3 / (Math.Min(p.PixelWidth, p.PixelHeight) * Whole(p));
+
+    /// <summary>Keeps the picture in the circle, or the circle in the picture.</summary>
+    public static Vector Within(BitmapSource p, double zoom, Vector middle)
+    {
+        double Keep(double at, int pixels) { var most = Math.Abs(pixels * Whole(p) * zoom - 1) / 2; return Math.Clamp(at, -most, most); }
+        return new(Keep(middle.X, p.PixelWidth), Keep(middle.Y, p.PixelHeight));
+    }
+
+    /// <param name="zoom">1 = the whole picture is in the circle.</param>
+    /// <param name="middle">How far it is moved, in widths of the circle.</param>
+    public static void DrawFace(DrawingContext to, BitmapSource p, double side, double zoom, Vector middle)
+    {
+        var all = new Rect(0, 0, side, side);
+        to.DrawRectangle(Brushes.White, null, all); // JPEG has no transparency
+        // Around it, the picture's own colours: only a few points of it, made large.
+        var few = new TransformedBitmap(p, new ScaleTransform(6.0 / p.PixelWidth, 6.0 / p.PixelHeight));
+        to.DrawImage(few, all);
+        var scale = Whole(p) * zoom * side;
+        var size = new Size(p.PixelWidth * scale, p.PixelHeight * scale);
+        to.DrawImage(p, new(new Point((side - size.Width) / 2 + middle.X * side, (side - size.Height) / 2 + middle.Y * side), size));
+    }
+
+    /// <summary>Makes a small square profile picture.</summary>
+    public static byte[] MakeFace(BitmapSource picture, double zoom = 1, Vector middle = default)
+    {
+        const int side = 128;
+        var drawing = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.HighQuality);
+        using (var d = drawing.RenderOpen()) DrawFace(d, picture, side, zoom, middle);
+        var small = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
+        small.Render(drawing);
+        for (var quality = 90; ; quality -= 20)
+        {
+            using var result = new MemoryStream();
+            new JpegBitmapEncoder { QualityLevel = quality, Frames = { BitmapFrame.Create(small) } }.Save(result);
+            if (result.Length <= LanClient.MaxPictureBytes || quality <= 10) return result.ToArray();
+        }
     }
 
     /// <summary>A received profile picture, or null if it is not a small JPEG.</summary>
