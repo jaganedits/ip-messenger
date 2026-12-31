@@ -48,6 +48,11 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("1.0.14",
+            "A new look, in light and dark: calmer colours, rounder messages and clearer icons.",
+            "Write to yourself: click your own name in the list. Each message is there once, like notes.",
+            "The settings icon now shows two sliders. It is still at the bottom left.",
+            "The app's icon shows in Chrome's list of downloads."),
         new("1.0.13",
             "This list: the About page shows what is new in each version."),
         new("1.0.12",

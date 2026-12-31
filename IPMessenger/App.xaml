@@ -10,57 +10,53 @@
 
         <!-- Messages of one side stay close together. -->
         <Style x:Key="Row" TargetType="StackPanel">
-            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Margin" Value="0,0,0,3" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StartsGroup, Mode=OneWay}" Value="True">
-                    <Setter Property="Margin" Value="0,8,0,2" />
+                    <Setter Property="Margin" Value="0,12,0,3" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="Day">
-            <Border Background="{DynamicResource Theirs}" CornerRadius="8" Padding="10,4" Margin="0,4,0,10" HorizontalAlignment="Center"
+            <Border Background="{DynamicResource Theirs}" CornerRadius="12" Padding="12,3" Margin="0,16,0,15" HorizontalAlignment="Center"
                     Visibility="{Binding StartsDay, Mode=OneWay, Converter={StaticResource Show}}">
-                <TextBlock Text="{Binding Day, Mode=OneWay}" FontSize="12" />
+                <TextBlock Text="{Binding Day, Mode=OneWay}" FontSize="12" LineHeight="18" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Sub}" />
             </Border>
         </DataTemplate>
 
-        <!-- The first bubble of a side has a tail. -->
+        <!-- Messages of one side that follow each other look like one block. -->
         <Style x:Key="Bubble" TargetType="ContentControl">
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="MaxWidth" Value="476" />
+            <Setter Property="MaxWidth" Value="440" />
             <Setter Property="Background" Value="{DynamicResource Theirs}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="TextBlock.LineHeight" Value="20" />
+            <Setter Property="TextBlock.LineStackingStrategy" Value="BlockLineHeight" />
+            <Setter Property="l:Look.Meta" Value="{DynamicResource Sub}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition />
-                                <ColumnDefinition Width="8" />
-                            </Grid.ColumnDefinitions>
-                            <Polygon x:Name="Left" Points="0,0 9,0 9,11" Fill="{TemplateBinding Background}" Margin="0,0,-1,0" Visibility="Collapsed" />
-                            <Polygon x:Name="Right" Grid.Column="2" Points="0,0 9,0 0,11" Fill="{TemplateBinding Background}" Margin="-1,0,0,0" Visibility="Collapsed" />
-                            <Border x:Name="Body" Grid.Column="1" Background="{TemplateBinding Background}" CornerRadius="8" Padding="9,5,8,5">
-                                <ContentPresenter />
-                            </Border>
-                        </Grid>
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" CornerRadius="6,16,16,6" Padding="14,9">
+                            <ContentPresenter />
+                        </Border>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Mine, Mode=OneWay}" Value="True">
+                                <Setter TargetName="Body" Property="CornerRadius" Value="16,6,6,16" />
+                            </DataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
                                     <Condition Binding="{Binding StartsGroup, Mode=OneWay}" Value="True" />
                                     <Condition Binding="{Binding Mine, Mode=OneWay}" Value="False" />
                                 </MultiDataTrigger.Conditions>
-                                <Setter TargetName="Left" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="Body" Property="CornerRadius" Value="0,8,8,8" />
+                                <Setter TargetName="Body" Property="CornerRadius" Value="16,16,16,6" />
                             </MultiDataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
                                     <Condition Binding="{Binding StartsGroup, Mode=OneWay}" Value="True" />
                                     <Condition Binding="{Binding Mine, Mode=OneWay}" Value="True" />
                                 </MultiDataTrigger.Conditions>
-                                <Setter TargetName="Right" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="Body" Property="CornerRadius" Value="8,0,8,8" />
+                                <Setter TargetName="Body" Property="CornerRadius" Value="16,16,6,16" />
                             </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -69,23 +65,48 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Mine, Mode=OneWay}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Mine}" />
+                    <Setter Property="l:Look.Meta" Value="{DynamicResource MineSub}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
+        <!-- Quieter text in a bubble. -->
+        <Style x:Key="Meta" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{Binding (l:Look.Meta), RelativeSource={RelativeSource Self}}" />
+        </Style>
+
         <!-- The message that this one answers. -->
         <DataTemplate x:Key="Quote">
-            <Border BorderBrush="{DynamicResource Read}" BorderThickness="3,0,0,0" Background="#18808080" CornerRadius="3" Padding="8,3" Margin="0,2,0,4"
+            <Border CornerRadius="8" Padding="12,6" Margin="0,0,78,8" HorizontalAlignment="Left" TextBlock.LineHeight="18"
                     Visibility="{Binding HasQuote, Mode=OneWay, Converter={StaticResource Show}}">
-                <TextBlock l:Emoji.Text="{Binding Quote, Mode=OneWay}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="48" />
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource Line}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Mine, Mode=OneWay}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource MineQuote}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock l:Emoji.Text="{Binding QuoteWho, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Read}" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding HasQuoteWho, Mode=OneWay, Converter={StaticResource Show}}" />
+                    <TextBlock l:Emoji.Text="{Binding QuoteText, Mode=OneWay}" FontSize="13" Style="{StaticResource Meta}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" />
+                </StackPanel>
             </Border>
         </DataTemplate>
 
         <!-- Time, ticks and what else there is to say. -->
         <Style x:Key="Tick" TargetType="Path">
             <Setter Property="DockPanel.Dock" Value="Left" />
-            <Setter Property="Stroke" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="Stroke" Value="{Binding (l:Look.Meta), RelativeSource={RelativeSource Self}}" />
+            <Setter Property="StrokeThickness" Value="1.7" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Margin" Value="5,0,0,0" />
+            <Setter Property="Height" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsRead, Mode=OneWay}" Value="True">
@@ -94,15 +115,15 @@
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="Time">
-            <DockPanel Margin="0,2,0,0">
-                <TextBlock Text="{Binding Clock, Mode=OneWay}" FontSize="11" Opacity="0.7" VerticalAlignment="Center" />
-                <Path Style="{StaticResource Tick}" Data="M 1,5.5 L 4,8.5 L 10,1.5" Margin="4,0,0,0"
+            <DockPanel TextBlock.LineHeight="18">
+                <TextBlock Text="{Binding Clock, Mode=OneWay}" FontSize="12" Style="{StaticResource Meta}" VerticalAlignment="Bottom" />
+                <Path Style="{StaticResource Tick}" Data="M 1,6.5 L 4.5,10 L 11,2" Width="12"
                       Visibility="{Binding HasTick, Mode=OneWay, Converter={StaticResource Show}}" />
-                <Path Style="{StaticResource Tick}" Data="M 0,7.2 L 1.3,8.5 L 7.3,1.5" Margin="-3.5,0,0,0"
+                <Path Style="{StaticResource Tick}" Data="M 0,9 L 1,10 L 8,2" Margin="-4,0,0,0" Width="10"
                       Visibility="{Binding HasTwoTicks, Mode=OneWay, Converter={StaticResource Show}}" />
-                <TextBlock Text="{Binding Mark, Mode=OneWay}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" Margin="5,0,0,0">
+                <TextBlock Text="{Binding Mark, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="5,0,0,0">
                     <TextBlock.Style>
-                        <Style TargetType="TextBlock">
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Meta}">
                             <Style.Triggers>
                                 <Trigger Property="Text" Value="">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -114,20 +135,46 @@
             </DockPanel>
         </DataTemplate>
 
-        <!-- Icon buttons: the Content is a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
+        <!-- The app's own icons, drawn with lines in a square of 24. They get the size and colour of the text around them. -->
+        <Geometry x:Key="DrawChat">M4,5 h16 v11 H10 l-4,4 v-4 H4 z</Geometry>
+        <Geometry x:Key="DrawPeople">M9,11 a3.5,3.5 0 1 0 0,-7 a3.5,3.5 0 0 0 0,7 z M2.5,20 c0,-4 3,-6 6.5,-6 s6.5,2 6.5,6 M16,4.5 a3.5,3.5 0 0 1 0,6.5 M18,14.5 c2.2,0.7 3.5,2.6 3.5,5.5</Geometry>
+        <Geometry x:Key="DrawHistory">M4,12 a8,8 0 1 0 2.5,-5.8 M4,4 v4 h4 M12,8 v4.5 l3,2</Geometry>
+        <Geometry x:Key="DrawSettings">M4,7 h9 M17,7 h3 M4,17 h3 M11,17 h9 M15,4.5 v5 M9,14.5 v5</Geometry>
+        <Geometry x:Key="DrawSearch">M11,18 a7,7 0 1 0 0,-14 a7,7 0 0 0 0,14 z M16,16 l4.5,4.5</Geometry>
+        <Geometry x:Key="DrawRefresh">M20,12 a8,8 0 1 1 -2.5,-5.8 M20,4 v4 h-4</Geometry>
+        <Geometry x:Key="DrawSeveral">M4,5 h16 v11 H10 l-4,4 v-4 H4 z M12,8 v5 M9.5,10.5 h5</Geometry>
+        <Geometry x:Key="DrawPin">M9,4 h6 l-1,6 l3,3 H7 l3,-3 z M12,13 v7</Geometry>
+        <Geometry x:Key="DrawUnpin">M9,4 h6 l-1,6 l3,3 H7 l3,-3 z M12,13 v7 M4,4 l16,16</Geometry>
+        <Geometry x:Key="DrawClip">M19,11 l-7.5,7.5 a4.5,4.5 0 0 1 -6.4,-6.4 L13,4.3 a3,3 0 0 1 4.2,4.2 l-7.8,7.8 a1.5,1.5 0 0 1 -2.1,-2.1 L14,7.5</Geometry>
+        <Geometry x:Key="DrawCrop">M7,3 v14 h14 M3,7 h14 v14</Geometry>
+        <Geometry x:Key="DrawSmile">M12,21 a9,9 0 1 0 0,-18 a9,9 0 0 0 0,18 z M8.5,14.5 c1.8,2.3 5.2,2.3 7,0 M9,9.5 v0.5 M15,9.5 v0.5</Geometry>
+        <Geometry x:Key="DrawLock">M6,11 h12 v9 H6 z M8.5,11 V8 a3.5,3.5 0 0 1 7,0 v3</Geometry>
+        <Geometry x:Key="DrawSend">M4,4 l17,8 l-17,8 l3,-8 z M7,12 h7</Geometry>
+        <Geometry x:Key="DrawFile">M6,3 h8 l4,4 v14 H6 z M14,3 v4 h4</Geometry>
+        <DataTemplate DataType="{x:Type StreamGeometry}">
+            <Viewbox Width="{Binding (TextElement.FontSize), RelativeSource={RelativeSource Self}}" Height="{Binding (TextElement.FontSize), RelativeSource={RelativeSource Self}}">
+                <Canvas Width="24" Height="24">
+                    <Path Data="{Binding}" Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                </Canvas>
+            </Viewbox>
+        </DataTemplate>
+
+        <!-- Icon buttons: the Content is one of the icons above, or a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
         <Style x:Key="Icon" TargetType="ButtonBase">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Border.CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource Sub}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ButtonBase">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6">
-                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding Border.CornerRadius}">
+                            <Border x:Name="Over" CornerRadius="{TemplateBinding Border.CornerRadius}" Background="Transparent">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Border>
@@ -150,16 +197,82 @@
 
         <!-- The bar on the left: what is shown now is blue. -->
         <Style x:Key="Rail" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
-            <Setter Property="FontSize" Value="20" />
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="40" />
-            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Border.CornerRadius" Value="10" />
+            <Setter Property="Margin" Value="0,0,0,6" />
             <Style.Triggers>
                 <Trigger Property="ToggleButton.IsChecked" Value="True">
-                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Background" Value="{DynamicResource ListBoxItemSelectedBackgroundThemeBrush}" />
                     <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+
+        <!-- In the box where messages are written. -->
+        <Style x:Key="RoundIcon" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
+            <Setter Property="Border.CornerRadius" Value="20" />
+            <Setter Property="Margin" Value="0,2,2,2" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style x:Key="SendIcon" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
+            <Setter Property="Content" Value="{StaticResource DrawSend}" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Border.CornerRadius" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+
+        <!-- A button with a word, in a message. -->
+        <Style x:Key="Soft" TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{DynamicResource SoftButton}" BorderBrush="{DynamicResource SoftLine}" BorderThickness="1" CornerRadius="8">
+                            <Border x:Name="Over" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Background" Value="#18808080" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Background" Value="#30808080" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The frame of a text box, and the box in it. The frame turns blue while someone writes. -->
+        <Style x:Key="Box" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Field}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Bare" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentFillColorSelectedTextBackgroundBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="Transparent">
+                            <!-- A text box starts its text 2 further in than other text. -->
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="-2,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- A person's picture or first letter, and if they are there. The DataContext is a Conversation. -->
@@ -169,7 +282,7 @@
                 <TextBlock Text="{Binding Initial, Mode=OneWay}" Foreground="White" FontSize="16" FontWeight="SemiBold"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <Ellipse><Ellipse.Fill><ImageBrush ImageSource="{Binding Picture, Mode=OneWay}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
-                <Ellipse Width="12" Height="12" Fill="{Binding StatusColor, Mode=OneWay}" Stroke="White" StrokeThickness="2"
+                <Ellipse Width="14" Height="14" Margin="0,0,-1,-1" Fill="{Binding StatusColor, Mode=OneWay}" Stroke="{Binding (l:Look.Ring), RelativeSource={RelativeSource Self}}" StrokeThickness="2"
                          ToolTip="{Binding StatusText, Mode=OneWay}"
                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
                          Visibility="{Binding Online, Mode=OneWay, Converter={StaticResource Show}}" />
@@ -178,7 +291,7 @@
 
         <!-- For a ChatLine, in every window. -->
         <DataTemplate x:Key="CopyMessage">
-            <Button Style="{StaticResource Icon}" Content="&#xE8C8;" Width="32" Height="32" Click="CopyMessage_Click" ToolTip="Copy message"
+            <Button Style="{StaticResource Icon}" Content="&#xE8C8;" Width="32" Height="32" FontSize="16" Click="CopyMessage_Click" ToolTip="Copy message"
                     AutomationProperties.Name="Copy message" Visibility="{Binding HasText, Mode=OneWay, Converter={StaticResource Show}}" />
         </DataTemplate>
 
@@ -188,7 +301,7 @@
 
         <!-- What a box is for, shown in it while it is empty. -->
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Foreground" Value="{DynamicResource Sub}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +9,19 @@ namespace IPMessenger;
 /// <summary>The app's own colours, for light and dark mode. Used as DynamicResource, so they follow when Windows changes.</summary>
 public static partial class Look
 {
+    /// <summary>The colour behind a face, for the ring around its status. Set on what is around it.</summary>
+    public static readonly DependencyProperty RingProperty = Inherited("Ring");
+    public static Brush GetRing(DependencyObject o) => (Brush)o.GetValue(RingProperty);
+    public static void SetRing(DependencyObject o, Brush value) => o.SetValue(RingProperty, value);
+
+    /// <summary>The colour of quieter text in a bubble.</summary>
+    public static readonly DependencyProperty MetaProperty = Inherited("Meta");
+    public static Brush GetMeta(DependencyObject o) => (Brush)o.GetValue(MetaProperty);
+    public static void SetMeta(DependencyObject o, Brush value) => o.SetValue(MetaProperty, value);
+
+    static DependencyProperty Inherited(string name) => DependencyProperty.RegisterAttached(name, typeof(Brush), typeof(Look),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
     // The names that Windows' theme gives to the colours of its buttons, boxes and lists, by the colour they get here.
     static readonly (string Light, string Dark, string Names)[] Own =
     [
@@ -27,14 +39,14 @@ public static partial class Look
             """),
         ("#0067C0", "#1F6FB5", "TextControlSelectionHighlightColor AccentFillColorSelectedTextBackgroundBrush"),
         // Behind everything, and lists on it
-        ("#E8EEF4", "#1A2027", "Page WindowBackground"),
-        ("#FFFFFF", "#12171C", "ListBoxBackground"),
-        ("#F4F7FA", "#1A2027", "Bar"),
-        ("#D5DEE7", "#2A333D", "Line"),
-        ("#DBE9F7", "#233A50", "ListBoxItemSelectedBackgroundThemeBrush ListBoxItemSelectedBackgroundPointerOverThemeBrush ListBoxItemSelectedBackgroundPressedThemeBrush"),
-        ("#F0F4F8", "#1C232B", "ListBoxItemUnselectedBackgroundPointerOverThemeBrush"),
+        ("#EEF1F5", "#1B1F24", "Page WindowBackground"),
+        ("#F8F9FB", "#20252B", "ListBoxBackground"),
+        ("#E0E5EA", "#2D333A", "Line"),
+        ("#FFFFFF", "#0A1A2A", "TextOnAccentFillColorPrimaryBrush"),
+        ("#DFEBF8", "#2B3846", "ListBoxItemSelectedBackgroundThemeBrush ListBoxItemSelectedBackgroundPointerOverThemeBrush ListBoxItemSelectedBackgroundPressedThemeBrush"),
+        ("#EDF1F5", "#272D34", "ListBoxItemUnselectedBackgroundPointerOverThemeBrush"),
         // Buttons and boxes
-        ("#FFFFFF", "#252D36", """
+        ("#FFFFFF", "#272D34", """
             ButtonBackground ComboBoxBackground TextControlBackground TextControlBackgroundPointerOver TextControlBackgroundFocused
             ComboBoxDropDownBackground ContextMenuBackground ToolTipBackgroundBrush TabViewItemHeaderBackgroundSelected
             """),
@@ -61,17 +73,24 @@ public static partial class Look
         var all = Application.Current.Resources;
         var dark = Application.Current.TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush { Color.R: > 128 };
         void Set(string name, string inDark, string inLight) => all[name] = Paint(dark ? inDark : inLight);
-        Set("Mine", "#134A78", "#A8D3FA");
-        Set("Theirs", "#262D35", "#FFFFFF");
-        Set("Link", "#8AC8FF", "#004E9C");
-        Set("Read", "#6CC0FF", "#0067C0");
-        all["Paper"] = Paper(Paint(dark ? "#0D1115" : "#D3DEE8"), Paint(dark ? "#12FFFFFF" : "#12000000"));
+        Set("Paper", "#15181C", "#FFFFFF"); // behind the messages
+        Set("Ink", "#F1F4F7", "#1A1F25");
+        Set("Sub", "#A5AFBA", "#5A6470"); // quieter text
+        Set("Mine", "#1C4C7A", "#D5E7F9");
+        Set("MineSub", "#C4D9EC", "#3F566C");
+        Set("MineQuote", "#173F66", "#C3DBF3");
+        Set("Theirs", "#272D34", "#EFF2F5");
+        Set("Link", "#8CCBFF", "#004E9C");
+        Set("Read", "#8CCBFF", "#0067C0");
+        Set("Field", "#272D34", "#FFFFFF");
+        Set("SoftButton", "#36404B", "#FFFFFF");
+        Set("SoftLine", "#4A5663", "#E0E5EA");
         all["ControlCornerRadius"] = new CornerRadius(6); // more would turn check boxes into circles
         foreach (var (inLight, inDark, names) in Own)
             foreach (var name in names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
                 if (SystemParameters.HighContrast) all.Remove(name); // whoever needs these colours keeps them
                 else Set(name, inDark, inLight);
-        if (SystemParameters.HighContrast) all["Page"] = all["Bar"] = all["Line"] = SystemColors.WindowBrush;
+        if (SystemParameters.HighContrast) all["Page"] = all["Line"] = SystemColors.WindowBrush;
         foreach (Window w in Application.Current.Windows) PaintTitle(w);
     }
 
@@ -95,35 +114,12 @@ public static partial class Look
         b.Freeze();
         return b;
     }
-
-    /// <summary>Small icons, faint and a little crooked, from Windows' own icon font.</summary>
-    static DrawingBrush Paper(Brush back, Brush icons)
-    {
-        const string Icons = "\uE8BD\uE76E\uE722\uE734\uE715\uEB51\uE787\uE8D6\uE706\uE8B9\uE774\uE724\uE723\uE823\uE717\uE707";
-        const int Cell = 64, Side = 4 * Cell;
-        var font = new Typeface(new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var all = new DrawingGroup();
-        all.Children.Add(new GeometryDrawing(back, null, new RectangleGeometry(new(0, 0, Side, Side))));
-        for (var i = 0; i < Icons.Length; i++)
-        {
-            var (x, y) = (i % 4 * Cell + 20 + i * 7 % 11 - 5, i / 4 * Cell + 20 + i * 5 % 13 - 6);
-            var icon = new FormattedText(Icons[i].ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, font, 24, icons, 1).BuildGeometry(new(x, y));
-            icon = icon.Clone();
-            icon.Transform = new RotateTransform(i * 37 % 50 - 25, x + 12, y + 12);
-            all.Children.Add(new GeometryDrawing(icons, null, icon));
-        }
-        var tile = new Rect(0, 0, Side, Side);
-        var paper = new DrawingBrush(all) { TileMode = TileMode.Tile, Viewport = tile, ViewportUnits = BrushMappingMode.Absolute, Viewbox = tile, ViewboxUnits = BrushMappingMode.Absolute };
-        RenderOptions.SetCachingHint(paper, CachingHint.Cache); // not drawn again for every step while scrolling
-        paper.Freeze();
-        return paper;
-    }
 }
 
 /// <summary>A text, and the time next to its last line if there is room, else below it.</summary>
 public class TextAndTime : Panel
 {
-    const double Gap = 10;
+    const double Gap = 12, Below = 4;
     bool beside;
 
     protected override Size MeasureOverride(Size available)
@@ -133,7 +129,7 @@ public class TextAndTime : Panel
         time.Measure(available);
         var (a, b) = (text.DesiredSize, time.DesiredSize);
         beside = a.Width > 0 && a.Width + Gap + b.Width <= available.Width;
-        return beside ? new(a.Width + Gap + b.Width, Math.Max(a.Height, b.Height)) : new(Math.Max(a.Width, b.Width), a.Height + b.Height);
+        return beside ? new(a.Width + Gap + b.Width, Math.Max(a.Height, b.Height)) : new(Math.Max(a.Width, b.Width), a.Height + (a.Height > 0 ? Below : 0) + b.Height);
     }
 
     protected override Size ArrangeOverride(Size final)

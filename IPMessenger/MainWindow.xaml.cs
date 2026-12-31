@@ -262,6 +262,7 @@ public partial class MainWindow : Window
     {
         Conversation.ShowAddress = settings.ShowAddress;
         Conversation.OwnGroup = settings.Group;
+        Conversation.ByGroup = settings.ByGroup;
         (ChatsView.IsChecked, GroupsView.IsChecked) = (!settings.ByGroup, settings.ByGroup);
         ListTitle.Text = settings.ByGroup ? "Groups" : "Chats";
         using (peopleView.DeferRefresh())
@@ -269,9 +270,9 @@ public partial class MainWindow : Window
             peopleView.GroupDescriptions.Clear();
             peopleView.SortDescriptions.Clear();
             peopleView.SortDescriptions.Add(new(nameof(Conversation.IsNew), ListSortDirection.Descending));
+            peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.Section), null, StringComparison.CurrentCultureIgnoreCase));
             if (settings.ByGroup)
             {
-                peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.Section), null, StringComparison.CurrentCultureIgnoreCase));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupPlace), ListSortDirection.Ascending));
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.SortKey), ListSortDirection.Ascending));
             }
@@ -457,7 +458,7 @@ public partial class MainWindow : Window
         if (c.IsPinned && c.Peer.Person != p.Person) SavePin(c.Peer.Person, p.Person); // they changed their name
         c.SetPeer(p, online);
         if (Current == several) { listIsStale = true; several.Choose(Chosen); }
-        PeopleHeader.Text = $"{people.Count(x => x.Online)} online";
+        ListTitle.ToolTip = $"{people.Count(x => x.Online)} online";
     }
 
     /// <summary>Shows the window again, from the tray or behind other windows.</summary>
@@ -1207,7 +1208,9 @@ public class Conversation : INotifyPropertyChanged
     public bool IsNew { get; set { if (field == value) return; field = value; Changed(); } }
     public const string NewSection = "New messages";
     /// <summary>The heading in the list.</summary>
-    public string Section => IsNew ? NewSection : IsPinned ? PinnedSection : GroupName;
+    public string Section => IsNew ? NewSection : IsPinned ? PinnedSection : ByGroup ? GroupName : "Recent";
+    /// <summary>People are listed under their groups.</summary>
+    public static bool ByGroup { get; set; } = true;
     /// <summary>The user keeps them at the top.</summary>
     public bool IsPinned { get; set { if (field == value) return; field = value; Changed(); } }
     public const string PinnedSection = "Pinned";
@@ -1244,7 +1247,10 @@ public class Conversation : INotifyPropertyChanged
     public string Security => !Online ? "Offline, messages are sent when they are back"
         : Peer.Encrypts ? "Encrypted"
         : "Not encrypted: their app does not support it, so others on the network could read this";
-    public string Info => IsSeveral ? chosen : IsMe ? "Message yourself" : string.Join(" · ", new[] { Peer.Host, ShowAddress && Online ? Peer.EndPoint.Address.ToString() : "", Peer.Group, Online && Peer.Away ? "Away" : "", Security }.Where(s => s != ""));
+    public string Info => IsSeveral ? chosen : IsMe ? "Message yourself" : string.Join(" · ", new[] { !Online ? "" : Peer.Away ? "Away" : "Online", ShowAddress && Online ? Peer.EndPoint.Address.ToString() : "", Peer.Group, ShowsLock ? "" : Security }.Where(s => s != ""))
+        + (ShowsLock ? " ·" : "");
+    /// <summary>"Encrypted" follows with a lock in front.</summary>
+    public bool ShowsLock => IsOne && !IsMe && Online && Peer.Encrypts;
 
     // --- How the person looks in the list
     public string Place => Peer.Group == "" ? Peer.Host : $"{Peer.Group} · {Peer.Host}";
@@ -1254,7 +1260,7 @@ public class Conversation : INotifyPropertyChanged
     public bool HasPicture => Picture is not null;
     public string Initial => Name == "" ? "?" : StringInfo.GetNextTextElement(Name).ToUpper();
     public string StatusText => !Online ? "offline" : Peer.Away ? "away" : "online";
-    public string StatusColor => Peer.Away ? "#F5A623" : "#25D366";
+    public string StatusColor => Peer.Away ? "#F5A623" : "#25C063";
     public string ListName => Online && Peer.Away ? $"{Title} (away)" : Title;
     public string LastTime => Lines.LastOrDefault() is not { } l ? "" : l.Time.Date == DateTime.Today ? l.Clock : l.Day;
     public string Preview => Lines.LastOrDefault() is not { } l ? Peer.Host
@@ -1300,6 +1306,11 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public string Body { get; } = Split(text).Body;
     public string Quote { get; } = Split(text).Quote;
     public bool HasQuote => Quote != "" && !Hidden;
+    // ponytail: "name: text" as Reply writes it. The original quotes without a name, so there "Note: x" shows "Note" as one.
+    int NameEnd => Quote.IndexOf(": ") is > 0 and <= 40 and var at && !Quote[..at].Contains('\n') ? at : 0;
+    public bool HasQuoteWho => NameEnd > 0;
+    public string QuoteWho => Quote[..NameEnd];
+    public string QuoteText => HasQuoteWho ? Quote[(NameEnd + 2)..] : Quote;
     public bool HasText => Body != "" && !Hidden;
     public bool CanForward => HasText || ShownFiles.Count > 0;
     /// <summary>It has links or emoji, which a plain text box cannot show.</summary>
