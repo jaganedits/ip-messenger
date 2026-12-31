@@ -50,8 +50,6 @@ public static class Installed
         foreach (var place in desktop ? new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory } : [Environment.SpecialFolder.Programs])
             Shortcut.Write(Links(place, port).First(l => !File.Exists(l) || IsOurs(l, port)), Exe(port), port == LanClient.DefaultPort ? "" : $"{port}");
         Register(settings);
-        settings.NoInstall = false; // a newer file offers to install again
-        settings.Save();
     }
 
     /// <summary>Also at every start of the installed app, because an update changes its version.</summary>
@@ -82,19 +80,27 @@ public static class Installed
     /// <summary>The app closes itself when it is being uninstalled.</summary>
     public static EventWaitHandle WhenToExit(int port) => new(false, EventResetMode.AutoReset, ExitEvent(port));
 
+    /// <summary>The installed app is running, besides this process.</summary>
+    static bool IsRunning(int port) => Process.GetProcessesByName("IPMessenger").Any(p =>
+    {
+        using (p)
+            try { return p.Id != Environment.ProcessId && Exe(port).Equals(p.MainModule?.FileName, StringComparison.OrdinalIgnoreCase); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } // it just closed, or belongs to someone else
+    });
+
     /// <summary>Asks first. Messages, pictures and settings stay.</summary>
     public static void Remove(int port)
     {
         if (!MessageWindow.Ask(null, $"Uninstall {Name(port)} from this PC?\n\nYour messages, pictures and settings stay in {Path.GetDirectoryName(History.PathFor(port))}. If you don't want them, delete that folder yourself.")) return;
-        if (EventWaitHandle.TryOpenExisting(ExitEvent(port), out var exit))
+        var asked = false;
+        for (var tries = 240; ; tries--) // it may still be starting, or have a question about files first
         {
-            using (exit) exit.Set();
-            for (var tries = 240; EventWaitHandle.TryOpenExisting(ExitEvent(port), out var still); tries--) // it may have a question about files first
-            {
-                still.Dispose();
-                if (tries == 0) { MessageWindow.Show(null, $"{Name(port)} is still open, so it was not uninstalled. Close it and try again."); return; }
-                Thread.Sleep(250);
-            }
+            var listens = EventWaitHandle.TryOpenExisting(ExitEvent(port), out var exit);
+            using (exit)
+                if (listens && !asked) asked = exit!.Set(); // once, or it would ask its question again and again
+            if (!listens && !IsRunning(port)) break;
+            if (tries == 0) { MessageWindow.Show(null, $"{Name(port)} is still open, so it was not uninstalled. Close it and try again."); return; }
+            Thread.Sleep(250);
         }
         try
         {

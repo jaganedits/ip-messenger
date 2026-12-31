@@ -7,8 +7,8 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 ## Install
 
 1. Download `IPMessenger.exe` and open it (64-bit Windows 10 or 11). Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
-2. Click **Install**. The app gets its own place on the PC, an icon in the Start menu and a line in Windows' **Installed apps**. You can delete the downloaded file then. **Open without installing** works too, but keep the file where it can stay.
-3. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and switch off **Run together with the original IP Messenger**.
+2. Click **Install**. The app gets its own place on the PC, an icon in the Start menu and a line in Windows' **Installed apps**. You can delete the downloaded file then.
+3. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and switch off **I also use the original IP Messenger on this PC**.
 4. If the Windows firewall asks, allow **Private networks**. Without this, nobody can find you.
 5. Click the settings icon (two sliders), and enter your name and group. Everything there saves by itself.
 

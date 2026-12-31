@@ -99,36 +99,29 @@ public partial class App : Application
                 try { Installed.Register(settings); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // the app works without it
             }
-            else if (!e.Args.Contains("hidden") && OpensInstalled())
+            // A build of a developer is not one file and is not installed.
+            else if (!e.Args.Contains("hidden") && typeof(App).Assembly.Location == "" && !OpensHere())
             {
                 Shutdown();
                 return;
             }
 
-            // True if the installed app opens instead of this file.
-            bool OpensInstalled()
+            // False if the installed app opens instead of this file, or none because the user closed the window.
+            bool OpensHere()
             {
                 if (!Installed.IsUpToDate(port))
                 {
-                    if (settings.NoInstall) return false;
                     var offer = new InstallWindow(settings);
-                    if (offer.ShowDialog() != true)
-                    {
-                        if (!offer.Declined) return false;
-                        settings.NoInstall = true;
-                        try { settings.Save(); }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                        return false;
-                    }
+                    if (offer.ShowDialog() != true) return offer.OpenAnyway;
                 }
                 try { Installed.Start(port); }
                 catch (System.ComponentModel.Win32Exception ex)
                 {
                     MessageWindow.Show(null, $"The installed app could not be started, so this file opens instead. An antivirus program may have stopped it.\n\n{ex.Message}");
-                    return false;
+                    return true;
                 }
                 showWindow.Dispose();
-                return true;
+                return false;
             }
 
             var key = Crypto.LoadOrCreateKey();
