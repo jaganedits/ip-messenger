@@ -47,16 +47,25 @@ public static partial class Look
             """)
     ];
 
+    /// <param name="theme">As in <see cref="Settings.Theme"/>.</param>
+    public static void Use(string theme)
+    {
+#pragma warning disable WPF0001 // may change in a later .NET, but the app brings its own
+        Application.Current.ThemeMode = theme switch { "Light" => ThemeMode.Light, "Dark" => ThemeMode.Dark, _ => ThemeMode.System };
+#pragma warning restore WPF0001
+        Apply();
+    }
+
     public static void Apply()
     {
         var all = Application.Current.Resources;
         var dark = Application.Current.TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush { Color.R: > 128 };
         void Set(string name, string inDark, string inLight) => all[name] = Paint(dark ? inDark : inLight);
-        Set("Mine", "#134A78", "#CFE5FA");
+        Set("Mine", "#134A78", "#A8D3FA");
         Set("Theirs", "#262D35", "#FFFFFF");
         Set("Link", "#8AC8FF", "#004E9C");
         Set("Read", "#6CC0FF", "#0067C0");
-        all["Paper"] = Paper(Paint(dark ? "#0D1115" : "#E3EAF1"), Paint(dark ? "#12FFFFFF" : "#12000000"));
+        all["Paper"] = Paper(Paint(dark ? "#0D1115" : "#D3DEE8"), Paint(dark ? "#12FFFFFF" : "#12000000"));
         all["ControlCornerRadius"] = new CornerRadius(6); // more would turn check boxes into circles
         foreach (var (inLight, inDark, names) in Own)
             foreach (var name in names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))

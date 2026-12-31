@@ -16,6 +16,8 @@ public class Settings
     public string Group { get; set; } = "";
     /// <summary>Profile picture, from <see cref="Pictures.MakeFace"/>.</summary>
     public byte[]? Picture { get; set; }
+    /// <summary>"Light", "Dark", or empty to do as Windows does.</summary>
+    public string Theme { get; set; } = "";
     public bool PopUp { get; set; } = true;
     public bool Sound { get; set; } = true;
     /// <summary>A .wav file, or empty for the Windows sound.</summary>
@@ -124,6 +126,7 @@ public class Settings
         if (Picture?.Length > LanClient.MaxPictureBytes) Picture = null;
         AwayAfterMinutes = Math.Clamp(AwayAfterMinutes, 0, 600);
         SoundFile = SoundFile?.Trim() ?? "";
+        Theme = Theme is "Light" or "Dark" ? Theme : "";
         Hotkey = Hotkey is [>= 'A' and <= 'Z'] ? Hotkey : "";
         ExtraAddresses = [.. (ExtraAddresses ?? []).Select(a => a?.Trim() ?? "").Where(IsAddress).Distinct()];
         AutoSaveMB = Math.Clamp(AutoSaveMB, 1, 10_000);

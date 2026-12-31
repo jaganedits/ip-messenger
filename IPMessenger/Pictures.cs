@@ -24,9 +24,8 @@ public static class Pictures
     }
 
     /// <summary>A copy small enough for the chat, or null if it is not a sane PNG. The file may come from anyone.</summary>
-    public static ImageSource? Load(string path)
+    public static BitmapSource? Load(string path, int longest = 800)
     {
-        const int longest = 800;
         try
         {
             using var file = File.OpenRead(path);
@@ -94,6 +93,22 @@ public static class Pictures
             return face;
         }
         catch (Exception) { return null; } // damaged pictures fail in many different ways
+    }
+
+    /// <summary>For pasting in other apps. False, after a message, if it did not work.</summary>
+    public static bool Copy(BitmapSource? picture)
+    {
+        try
+        {
+            if (picture is null) throw new IOException("The file is missing or damaged.");
+            Clipboard.SetImage(picture);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or System.Runtime.InteropServices.ExternalException)
+        {
+            MessageBox.Show($"The picture could not be copied.\n\n{ex.Message}", "IP Messenger");
+            return false;
+        }
     }
 
     /// <summary>The picture in copied data, or null.</summary>

@@ -118,6 +118,7 @@ public sealed partial class LanClient : IDisposable
             catch (ObjectDisposedException) { return; }
             catch (SocketException e) when (e.SocketErrorCode == SocketError.OperationAborted) { return; }
             catch (SocketException) { continue; }
+            if (stop.IsCancellationRequested) return; // closed while this one waited for its turn
             if (Packet.Parse(r.Buffer) is { } p) Handle(p, r.RemoteEndPoint);
         }
     }

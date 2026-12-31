@@ -175,6 +175,10 @@
             </Grid>
         </DataTemplate>
 
+        <ContextMenu x:Key="PictureMenu">
+            <MenuItem Header="_Copy picture" Click="CopyPicture_Click" />
+        </ContextMenu>
+
         <!-- What a box is for, shown in it while it is empty. -->
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="Opacity" Value="0.7" />

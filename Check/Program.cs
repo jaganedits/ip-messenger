@@ -340,9 +340,9 @@ using (var raw = new UdpClient(any))
 
 // --- Settings
 {
-    var s = new Settings { Name = " A\nB\0 ", Group = null!, AwayAfterMinutes = -5, AutoSaveMB = 0, SaveFolder = "relative", Hotkey = "ab", ExtraAddresses = ["5", "192.168.5.255", " 192.168.5.255", "x", null!], AwayMessages = ["", " x\r", "x", new string('y', 500)] };
+    var s = new Settings { Name = " A\nB\0 ", Group = null!, AwayAfterMinutes = -5, AutoSaveMB = 0, SaveFolder = "relative", Hotkey = "ab", Theme = "Pink", ExtraAddresses = ["5", "192.168.5.255", " 192.168.5.255", "x", null!], AwayMessages = ["", " x\r", "x", new string('y', 500)] };
     s.Tidy();
-    Check("settings are cleaned before use", s is { Name: "A B", Group: "", AwayAfterMinutes: 0, AutoSaveMB: 1, AutoSave: false, Hotkey: "", ExtraAddresses: ["192.168.5.255"], AwayMessages: ["x", { Length: 200 }] } && Path.IsPathFullyQualified(s.SaveFolder));
+    Check("settings are cleaned before use", s is { Name: "A B", Group: "", AwayAfterMinutes: 0, AutoSaveMB: 1, AutoSave: false, Hotkey: "", Theme: "", ExtraAddresses: ["192.168.5.255"], AwayMessages: ["x", { Length: 200 }] } && Path.IsPathFullyQualified(s.SaveFolder));
     var mine = History.PathFor(24253).Replace("history", "settings").Replace(".jsonl", ".json");
     var copy = Path.ChangeExtension(mine, ".backup.json");
     try
@@ -638,6 +638,24 @@ _ = c.RunAsync();
 Check("message to a closed app reports failure", await c.SendAsync(bob with { Encrypts = false }, "anyone?") == SendResult.NoReply);
 c.Dispose();
 
+{
+    // As in a window: what comes next waits for its turn, and the user closes the app before that.
+    var turn = new Later();
+    var before = SynchronizationContext.Current;
+    var closing = new LanClient("gil", "PC-G", keyA, any, []);
+    var at = closing.LocalEndPoint;
+    SynchronizationContext.SetSynchronizationContext(turn);
+    var run = closing.RunAsync();
+    SynchronizationContext.SetSynchronizationContext(before);
+    using var wire = new UdpClient(any);
+    var hello = new Packet(1, "late", "PC-L", Cmd.BrEntry, "late").ToBytes();
+    wire.Send(hello, hello.Length, at);
+    var waiting = SpinWait.SpinUntil(() => !turn.Work.IsEmpty, 3000);
+    closing.Dispose();
+    while (turn.Work.TryDequeue(out var w)) w();
+    Check("closing while a message waits is not an error", waiting && run.IsCompletedSuccessfully);
+}
+
 // --- Original IPMsg
 if (args.Contains("real"))
 {
@@ -756,3 +774,9 @@ if (args.Contains("real"))
 }
 Console.WriteLine(failed == 0 ? "All checks passed" : $"{failed} failed");
 return failed;
+
+class Later : SynchronizationContext
+{
+    public readonly System.Collections.Concurrent.ConcurrentQueue<Action> Work = new();
+    public override void Post(SendOrPostCallback d, object? state) => Work.Enqueue(() => d(state));
+}

@@ -322,6 +322,7 @@ public partial class MainWindow : Window
         var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this, UpdateNow = update };
         if (window.ShowDialog() != true) return;
         client.Picture = settings.Picture;
+        Look.Use(settings.Theme);
         ShowStatuses();
         ArrangePeople();
         Current?.Refresh();

@@ -40,6 +40,14 @@
                     <Label Content="Your _group, for example Accounts (optional)" Target="{Binding ElementName=GroupBox}" Padding="0,12,0,4" />
                     <ComboBox x:Name="GroupBox" AutomationProperties.Name="Your group" IsEditable="True" Margin="0,0,0,12" HorizontalAlignment="Stretch"
                               ToolTip="Choose a group that is already in use, or type a new one" />
+                    <DockPanel Margin="0,0,0,8" HorizontalAlignment="Left">
+                        <Label Content="_Theme" Target="{Binding ElementName=ThemeBox}" Padding="0,0,12,0" VerticalAlignment="Center" />
+                        <ComboBox x:Name="ThemeBox" AutomationProperties.Name="Theme" Width="200" SelectedValuePath="Tag">
+                            <ComboBoxItem Content="Same as Windows" Tag="" />
+                            <ComboBoxItem Content="Light" Tag="Light" />
+                            <ComboBoxItem Content="Dark" Tag="Dark" />
+                        </ComboBox>
+                    </DockPanel>
                     <CheckBox x:Name="ByGroupBox" Content="List people under their g_roup" />
                     <CheckBox x:Name="OfflineBox" Content="Also list people who are _offline" />
                     <CheckBox x:Name="AddressBox" Content="Show the _IP address in the chat" />

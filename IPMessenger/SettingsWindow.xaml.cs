@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
         GroupBox.ItemsSource = groups.ToList();
         ShowPicture(settings.Picture);
         MaxHeight = SystemParameters.WorkArea.Height;
+        ThemeBox.SelectedValue = settings.Theme;
         ByGroupBox.IsChecked = settings.ByGroup;
         OfflineBox.IsChecked = settings.ListOffline;
         AddressBox.IsChecked = settings.ShowAddress;
@@ -199,6 +200,7 @@ public partial class SettingsWindow : Window
         }
         settings.AutoSave = AutoSaveBox.IsChecked == true;
         settings.AutoSaveMB = megabytes;
+        settings.Theme = (string)ThemeBox.SelectedValue;
         settings.ByGroup = ByGroupBox.IsChecked == true;
         settings.ListOffline = OfflineBox.IsChecked == true;
         settings.ShowAddress = AddressBox.IsChecked == true;

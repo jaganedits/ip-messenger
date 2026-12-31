@@ -110,6 +110,7 @@ public partial class MarkWindow : Window
         EndNote(keep: true);
         (tool, color) = (Chosen(Tools), Chosen(Colors));
         var at = e.GetPosition(Paper);
+        CopyButton.Content = "Copy"; // the copy does not have this mark
         Marks.All.Add(new((MarkTool)tool, ((SolidColorBrush)((Control)Colors.Children[color]).Foreground).Color, [at, at]));
         Paper.CaptureMouse();
     }
@@ -169,8 +170,15 @@ public partial class MarkWindow : Window
     void Undo_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         EndNote(keep: false);
+        CopyButton.Content = "Copy";
         Marks.All.RemoveAt(Marks.All.Count - 1);
         Marks.InvalidateVisual();
+    }
+
+    void Copy_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        EndNote(keep: true);
+        if (Pictures.Copy(Marks.All.Count > 0 ? Marks.On(picture, Marks.All) : picture)) CopyButton.Content = "Copied";
     }
 
     void Again_Click(object sender, RoutedEventArgs e)

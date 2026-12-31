@@ -196,7 +196,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="64" MaxWidth="120" StretchDirection="DownOnly" Margin="0,0,8,4"
+                                    <Image Source="{Binding Image, Mode=OneWay}" ContextMenu="{StaticResource PictureMenu}" MaxHeight="64" MaxWidth="120" StretchDirection="DownOnly" Margin="0,0,8,4"
                                            Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}" />
                                     <TextBlock Text="{Binding Label, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <Button Style="{StaticResource Icon}" Content="&#xE70F;" Click="Mark_Click" Margin="4,0,0,0"
@@ -307,7 +307,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <StackPanel>
-                                                        <Button Click="Picture_Click" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
+                                                        <Button Click="Picture_Click" ContextMenu="{StaticResource PictureMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
                                                                 AutomationProperties.Name="Picture, open in full size"
                                                                 Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
                                                             <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />

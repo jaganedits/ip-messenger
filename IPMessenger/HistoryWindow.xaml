@@ -57,7 +57,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
-                                                <Button Click="Picture_Click" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
+                                                <Button Click="Picture_Click" ContextMenu="{StaticResource PictureMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
                                                         AutomationProperties.Name="Picture, open in full size"
                                                         Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
                                                     <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />

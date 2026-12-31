@@ -25,6 +25,7 @@
         </Style>
     </Window.Resources>
     <Window.CommandBindings>
+        <CommandBinding Command="Copy" Executed="Copy_Executed" />
         <CommandBinding Command="Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
     </Window.CommandBindings>
     <DockPanel Margin="16,4,16,16">
@@ -45,6 +46,8 @@
             <Button Style="{StaticResource Icon}" Content="&#xE7A7;" Command="Undo" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="AgainButton" Content="Capture _again" Click="Again_Click" />
+                <Button x:Name="CopyButton" Content="Copy" Command="Copy" MinWidth="80" Margin="8,0,0,0"
+                        ToolTip="Copy the picture with the marks, to paste it in another app (Ctrl+C)" />
                 <Button Content="OK" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="Done_Click" MinWidth="80" Margin="8,0,0,0" />
                 <Button Content="Cancel" IsCancel="True" MinWidth="80" Margin="8,0,0,0" />
             </StackPanel>

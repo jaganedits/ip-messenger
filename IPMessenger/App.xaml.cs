@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 
 namespace IPMessenger;
@@ -14,6 +15,12 @@ public partial class App : Application
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>From the menu of a picture, in every window.</summary>
+    void CopyPicture_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: FrameworkElement { DataContext: FileItem f } }) Pictures.Copy(Pictures.Load(f.Path, int.MaxValue)); // not the small one of the chat
+    }
 
     /// <summary>Usage: IPMessenger.exe [port] [hidden]. Everyone who should see each other needs the same port.</summary>
     protected override void OnStartup(StartupEventArgs e)
@@ -57,6 +64,7 @@ public partial class App : Application
         try
         {
             var settings = Settings.Load(port);
+            Look.Use(settings.Theme);
             var key = Crypto.LoadOrCreateKey();
             LanClient Open(int at) => new(Environment.UserName, Environment.MachineName, key, new IPEndPoint(IPAddress.Any, at), home: port);
             LanClient client;
