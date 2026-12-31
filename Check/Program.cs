@@ -268,6 +268,23 @@ using (var raw = new UdpClient(any))
     Check("a failed download is reported", !await Fetch("http://localhost:24254/none", right) && !File.Exists(to));
 }
 
+// --- Emoji
+{
+    string Signs(string text) => string.Join("|", Emoji.Split(text).Where(p => p.Emoji).Select(p => p.Text));
+    var said = "Ok 👍🏽, வணக்கம் 👨‍👩‍👧❤️ 1 ✓✓ ⭐ 1️⃣ ❤ (c)😀😀";
+    Check("emoji are found, whole", Signs(said) == "👍🏽|👨‍👩‍👧|❤️|⭐|1️⃣|😀|😀");
+    Check("text with emoji stays complete", string.Concat(Emoji.Split(said).Select(p => p.Text)) == said && !Emoji.In("வணக்கம் 12:30 ✓ \ud83d"));
+    Check("endless emoji stay text", !Emoji.In(string.Join("\u200d", Enumerable.Repeat("👨", 500))));
+    bool Colour(string sign)
+    {
+        if (Emoji.Picture(sign, 28) is not { } p) return false;
+        var data = new byte[p.PixelWidth * p.PixelHeight * 4];
+        p.CopyPixels(data, p.PixelWidth * 4, 0);
+        return data.Chunk(4).Count(x => x.Take(3).Max() - x.Take(3).Min() > 60) > 50;
+    }
+    Check("emoji are drawn in colour", Colour("😀") && Colour("👨‍👩‍👧") && Colour("❤️"));
+}
+
 // --- Links
 {
     string Found(string text) => string.Join(" ", Links.Split(text).Where(p => p.Link is not null).Select(p => p.Link!.OriginalString));

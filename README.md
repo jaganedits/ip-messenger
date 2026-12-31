@@ -16,6 +16,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 - **Send:** click a person, type, press Enter. Shift+Enter starts a new line.
 - **Reply:** point at a message and click the arrow next to it.
+- **Emoji:** click the smiley, or press the Windows key and the full stop. In the box they are black and white, once sent they have colour.
 - **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group.
 - **Files and pictures:** use the paperclip, drop files on the chat, or paste a picture with Ctrl+V.
 - **Ticks:** one = waiting, two grey = arrived, two blue = read. People on the original IP Messenger always stay grey.

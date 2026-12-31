@@ -15,7 +15,7 @@
                 </TextBox.Template>
             </TextBox>
         </DataTemplate>
-        <DataTemplate x:Key="TextWithLinks">
+        <DataTemplate x:Key="RichText">
             <TextBlock l:Links.Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
         </DataTemplate>
         <!-- Icon buttons: the Content is a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
@@ -142,7 +142,7 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding LastTime, Mode=OneWay}" FontSize="12" Opacity="0.7"
                                                Margin="8,0,0,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding ListName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock l:Emoji.Text="{Binding ListName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <DockPanel>
                                     <Border DockPanel.Dock="Right" Background="#107C41" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0"
@@ -150,7 +150,7 @@
                                         <TextBlock Text="{Binding Unread, Mode=OneWay}" Foreground="White" FontSize="11" FontWeight="Bold"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
-                                    <TextBlock Text="{Binding Preview, Mode=OneWay}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock l:Emoji.Text="{Binding Preview, Mode=OneWay}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </StackPanel>
                         </DockPanel>
@@ -175,7 +175,7 @@
                     <Ellipse.Fill><ImageBrush ImageSource="{Binding Picture}" Stretch="UniformToFill" /></Ellipse.Fill>
                 </Ellipse>
                 <StackPanel>
-                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock l:Emoji.Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Info}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
                 </StackPanel>
             </DockPanel>
@@ -185,7 +185,7 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" FontSize="12" Click="CancelReply_Click"
                                 ToolTip="Do not reply to this message (Esc)" AutomationProperties.Name="Cancel reply" />
-                        <TextBlock Text="{Binding ReplyText, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock l:Emoji.Text="{Binding ReplyText, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasAttached, Converter={StaticResource Show}}">
@@ -205,6 +205,8 @@
                     <Button Content="Re_move attachments" Click="ClearAttached_Click" Margin="0,4,0,0" />
                 </StackPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0" LastChildFill="False">
+                    <Button Style="{StaticResource Icon}" Content="&#xE76E;" Click="Emoji_Click"
+                            ToolTip="Emoji (Windows key + .)" AutomationProperties.Name="Emoji" />
                     <Button Style="{StaticResource Icon}" Content="&#xE723;" Click="AttachFiles_Click"
                             ToolTip="Attach files. You can also drop them on the conversation." AutomationProperties.Name="Attach files" />
                     <Button Style="{StaticResource Icon}" Content="&#xE8B7;" Click="AttachFolder_Click"
@@ -316,8 +318,8 @@
                                                         <Style TargetType="ContentControl">
                                                             <Setter Property="ContentTemplate" Value="{StaticResource PlainText}" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasLinks, Mode=OneTime}" Value="True">
-                                                                    <Setter Property="ContentTemplate" Value="{StaticResource TextWithLinks}" />
+                                                                <DataTrigger Binding="{Binding IsRich, Mode=OneTime}" Value="True">
+                                                                    <Setter Property="ContentTemplate" Value="{StaticResource RichText}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>

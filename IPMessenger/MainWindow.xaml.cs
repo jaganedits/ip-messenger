@@ -833,6 +833,12 @@ public partial class MainWindow : Window
         Input.Focus();
     }
 
+    void Emoji_Click(object sender, RoutedEventArgs e)
+    {
+        Input.Focus();
+        Emoji.OpenPanel();
+    }
+
     void CancelReply_Click(object sender, RoutedEventArgs e)
     {
         if (Current is { } c) c.ReplyTo = null;
@@ -1165,7 +1171,8 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public string Quote { get; } = Split(text).Quote;
     public bool HasQuote => Quote != "" && !Hidden;
     public bool HasText => Body != "" && !Hidden;
-    public bool HasLinks { get; } = Links.In(Split(text).Body);
+    /// <summary>It has links or emoji, which a plain text box cannot show.</summary>
+    public bool IsRich { get; } = Links.In(Split(text).Body) || Emoji.In(Split(text).Body);
     public string Summary => Hidden ? "Sealed message" : string.Join("\n", Files.Select(f => f.Label).Prepend(Body).Where(s => s != ""));
 
     /// <summary>An answer starts with the lines it answers, each with a > in front, as in the original.</summary>

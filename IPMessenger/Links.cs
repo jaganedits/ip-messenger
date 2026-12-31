@@ -7,7 +7,7 @@ using System.Windows.Documents;
 
 namespace IPMessenger;
 
-/// <summary>Shows web addresses in a message as links. Use l:Links.Text in place of Text.</summary>
+/// <summary>Shows web addresses in a message as links, and emoji in colour. Use l:Links.Text in place of Text.</summary>
 public static partial class Links
 {
     [GeneratedRegex("""(?:https?://|\bwww\.)[^\s<>"'`]+""", RegexOptions.IgnoreCase)]
@@ -44,7 +44,8 @@ public static partial class Links
         var text = e.NewValue as string ?? "";
         block.Inlines.Clear();
         block.Inlines.AddRange(Show(text));
-        block.ContextMenu = In(text) ? Copy("Copy message", text) : null; // text with links cannot be selected
+        System.Windows.Automation.AutomationProperties.SetName(block, text);
+        block.ContextMenu = In(text) || Emoji.In(text) ? Copy("Copy message", text) : null; // such text cannot be selected
     }
 
     static ContextMenu Copy(string label, string text)
@@ -70,7 +71,7 @@ public static partial class Links
             for (var i = 0; i < lines.Length; i++)
             {
                 if (i > 0) yield return new LineBreak();
-                if (lines[i] != "") yield return new Run(lines[i]);
+                foreach (var piece in Emoji.Show(lines[i])) yield return piece;
             }
         }
     }
