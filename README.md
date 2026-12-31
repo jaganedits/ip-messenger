@@ -16,6 +16,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 - **Send:** click a person, type, press Enter. Shift+Enter starts a new line.
 - **Reply:** point at a message and click the arrow next to it.
+- **Copy a message:** point at it and click the copy icon next to the arrow. The pop-up has the same icon.
 - **Emoji:** click the smiley, or press the Windows key and the full stop. In the box they are black and white, once sent they have colour.
 - **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group. If you already wrote something, click another person: it comes along.
 - **Files and pictures:** use the paperclip, drop files on the chat, or paste a picture with Ctrl+V. For a whole folder, open it and click **Open** without choosing a file.

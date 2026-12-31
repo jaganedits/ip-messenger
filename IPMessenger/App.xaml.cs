@@ -16,6 +16,20 @@ public partial class App : Application
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllowSetForegroundWindow(int processId);
 
+    async void CopyMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ChatLine line } button) return;
+        try { Clipboard.SetText(line.Body); }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            MessageWindow.Show(null, "Another program is using the clipboard. Try again.");
+            return;
+        }
+        button.SetCurrentValue(ContentControl.ContentProperty, "\uE73E"); // a tick for a moment
+        await Task.Delay(1200);
+        button.SetCurrentValue(ContentControl.ContentProperty, "\uE8C8");
+    }
+
     /// <summary>From the menu of a picture, in every window.</summary>
     void CopyPicture_Click(object sender, RoutedEventArgs e)
     {
@@ -54,7 +68,7 @@ public partial class App : Application
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
                 Updates.StartOld(port);
-                MessageBox.Show($"The new version could not be installed, so the app opens as before.\n\n{ex.Message}", "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageWindow.Show(null, $"The new version could not be installed, so the app opens as before.\n\n{ex.Message}");
             }
             Shutdown();
             return;
@@ -78,8 +92,7 @@ public partial class App : Application
         }
         catch (SocketException ex)
         {
-            MessageBox.Show($"The ports {port} and {port + 1} are not available. Another program is using them.\n\n{ex.Message}",
-                "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageWindow.Show(null, $"The ports {port} and {port + 1} are not available. Another program is using them.\n\n{ex.Message}");
             Shutdown(1);
         }
     }

@@ -79,6 +79,6 @@ public static partial class Links
     static void Open(Uri link)
     {
         try { Process.Start(new ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true }); }
-        catch (Win32Exception ex) { MessageBox.Show($"The link could not be opened.\n\n{ex.Message}", "IP Messenger"); }
+        catch (Win32Exception ex) { MessageWindow.Show(null, $"The link could not be opened.\n\n{ex.Message}"); }
     }
 }

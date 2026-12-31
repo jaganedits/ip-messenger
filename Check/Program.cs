@@ -227,7 +227,10 @@ using (var raw = new UdpClient(any))
     Check("a reply to a reply quotes only the answer", new ChatLine(false, ChatLine.Reply("Me", answer, "> ok"), []) is { Quote: "Me: At 1", Body: "> ok" });
     Check("a quote from the original is understood", ChatLine.Split(">one\r\n>two\r\nthree") == ("one\ntwo", "three"));
     Check("text that only has a > is no reply", ChatLine.Split("> 5 items") == ("", "> 5 items") && ChatLine.Split("a\n> b") == ("", "a\n> b"));
-    Check("a sealed text is not repeated in a reply", !ChatLine.Reply("Ravi", new(false, "secret", []) { Sealed = true, Opened = "x" }, "ok").Contains("secret"));
+    Check("a reply repeats a sealed text only once it is opened", new[] { false, true }.All(mine =>
+        !ChatLine.Reply("Ravi", new(mine, "secret", []) { Sealed = true }, "ok").Contains("secret")
+        && ChatLine.Reply("Ravi", new(mine, "secret", []) { Sealed = true, Opened = "x" }, "ok") == "> Ravi: secret\nok"));
+    Check("no hint without a status", new ChatLine(false, "hi", []).Tip is null);
     Check("ticks: waiting one, arrived two, read blue",
         new ChatLine(true, "x", []) { Status = ChatLine.Waiting } is { Ticks: "✓", IsRead: false }
         && new ChatLine(true, "x", []) { Status = "Delivered" } is { Ticks: "✓✓", IsRead: false }

@@ -106,7 +106,7 @@ public static class Pictures
         }
         catch (Exception ex) when (ex is IOException or System.Runtime.InteropServices.ExternalException)
         {
-            MessageBox.Show($"The picture could not be copied.\n\n{ex.Message}", "IP Messenger");
+            MessageWindow.Show(null, $"The picture could not be copied.\n\n{ex.Message}");
             return false;
         }
     }

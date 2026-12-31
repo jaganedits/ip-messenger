@@ -175,6 +175,12 @@
             </Grid>
         </DataTemplate>
 
+        <!-- For a ChatLine, in every window. -->
+        <DataTemplate x:Key="CopyMessage">
+            <Button Style="{StaticResource Icon}" Content="&#xE8C8;" Width="32" Height="32" Click="CopyMessage_Click" ToolTip="Copy message"
+                    AutomationProperties.Name="Copy message" Visibility="{Binding HasText, Mode=OneWay, Converter={StaticResource Show}}" />
+        </DataTemplate>
+
         <ContextMenu x:Key="PictureMenu">
             <MenuItem Header="_Copy picture" Click="CopyPicture_Click" />
         </ContextMenu>

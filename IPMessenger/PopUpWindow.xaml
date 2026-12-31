@@ -13,13 +13,16 @@
             <ItemsControl x:Name="Messages" AutomationProperties.Name="New messages">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Background="#28808080" CornerRadius="10" Padding="10,6" Margin="0,0,0,6" HorizontalAlignment="Left">
-                            <StackPanel>
-                                <TextBlock l:Links.Text="{Binding Summary, Mode=OneWay}" TextWrapping="Wrap" />
-                                <Button Content="Open it" Click="Unseal_Click" Margin="0,4,0,0"
-                                        Visibility="{Binding Hidden, Mode=OneWay, Converter={StaticResource Show}}" />
-                            </StackPanel>
-                        </Border>
+                        <DockPanel Margin="0,0,0,6" HorizontalAlignment="Left">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource CopyMessage}" Focusable="False" Margin="4,0,0,0" VerticalAlignment="Center" />
+                            <Border Background="#28808080" CornerRadius="10" Padding="10,6">
+                                <StackPanel>
+                                    <TextBlock l:Links.Text="{Binding Summary, Mode=OneWay}" TextWrapping="Wrap" />
+                                    <Button Content="Open it" Click="Unseal_Click" Margin="0,4,0,0"
+                                            Visibility="{Binding Hidden, Mode=OneWay, Converter={StaticResource Show}}" />
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

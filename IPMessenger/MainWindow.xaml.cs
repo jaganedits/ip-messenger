@@ -132,8 +132,8 @@ public partial class MainWindow : Window
                 return;
             }
             if (client.WaitingFiles is > 0 and var n)
-                e.Cancel = MessageBox.Show(this, $"{n} attached file(s) have not been saved by the other person yet. If you close now, they can no longer get them.\n\nClose anyway?",
-                    Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+                e.Cancel = !MessageWindow.Ask(this, $"{n} attached file(s) have not been saved by the other person yet. If you close now, they can no longer get them.\n\nClose anyway?",
+                    Title);
             if (restart && !e.Cancel) e.Cancel = !StartNew(); // it waits until this app has closed
             exiting = !e.Cancel;
         };
@@ -159,7 +159,7 @@ public partial class MainWindow : Window
         if (client.Beside && !settings.Beside)
             Notify(null, "The original IP Messenger is running too", "Both work. Colleagues on the original see you twice, once for each app.");
         try { await client.RunAsync(); }
-        catch (Exception ex) { MessageBox.Show(this, $"The network connection stopped: {ex.Message}", Title); }
+        catch (Exception ex) { MessageWindow.Show(this, $"The network connection stopped: {ex.Message}", Title); }
     }
 
     /// <summary>The open chat. With several people selected, a stand-in that holds what is written to all of them.</summary>
@@ -333,8 +333,7 @@ public partial class MainWindow : Window
         ShowMe();
         if (!window.Restart) return;
         if ((Input.Text.Trim() != "" || people.Append(several).Any(c => c.Attached.Count > 0))
-            && MessageBox.Show(this, "You wrote something that is not sent yet. It is lost if the app closes now.\n\nUpdate anyway?", Title,
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            && !MessageWindow.Ask(this, "You wrote something that is not sent yet. It is lost if the app closes now.\n\nUpdate anyway?", Title)) return;
         restart = exiting = true;
         Close();
         restart = false; // still here: the user chose not to close
@@ -346,7 +345,7 @@ public partial class MainWindow : Window
         try { Updates.StartDownloaded(settings.Port); return true; }
         catch (Win32Exception ex)
         {
-            MessageBox.Show(this, $"The new version could not be started, so this one stays open. An antivirus program may have stopped it.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"The new version could not be started, so this one stays open. An antivirus program may have stopped it.\n\n{ex.Message}", Title);
             return false;
         }
     }
@@ -403,7 +402,7 @@ public partial class MainWindow : Window
         try { all = [.. history.Load().Select(Own)]; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"The message history cannot be read.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"The message history cannot be read.\n\n{ex.Message}", Title);
             return;
         }
         new HistoryWindow(all, only, Saved, found =>
@@ -526,7 +525,7 @@ public partial class MainWindow : Window
     {
         if (historyFailed) return;
         historyFailed = true; // say it once, not for every message
-        Dispatcher.BeginInvoke(() => MessageBox.Show(this, $"Message history is not working, so messages may not be saved.\n\n{ex.Message}", Title));
+        Dispatcher.BeginInvoke(() => MessageWindow.Show(this, $"Message history is not working, so messages may not be saved.\n\n{ex.Message}", Title));
     }
 
     void OnMessage(Peer from, Message m)
@@ -580,7 +579,7 @@ public partial class MainWindow : Window
         try { c.Attached.Add(FileItem.Offer(c.NextFileId++, Pictures.Save(pictures, picture), picture: true)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"Could not add the picture.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"Could not add the picture.\n\n{ex.Message}", Title);
         }
     }
 
@@ -608,7 +607,7 @@ public partial class MainWindow : Window
         catch (Win32Exception ex)
         {
             BringBack();
-            MessageBox.Show(this, $"The Windows snipping tool did not start.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"The Windows snipping tool did not start.\n\n{ex.Message}", Title);
             return;
         }
         nint tool = 0;
@@ -624,7 +623,7 @@ public partial class MainWindow : Window
         if (Desktop.CopyCount() == copies) return; // cancelled
         if (c != Current && c != several) Select(c);
         var had = c.Attached.Count;
-        if (!PastePicture(c)) MessageBox.Show(this, "The picture could not be picked up. Try pasting it with Ctrl+V.", Title);
+        if (!PastePicture(c)) MessageWindow.Show(this, "The picture could not be picked up. Try pasting it with Ctrl+V.", Title);
         else if (c.Attached.Count > had) Mark(c, c.Attached[^1], captured: true);
         Input.Focus();
     }
@@ -637,7 +636,7 @@ public partial class MainWindow : Window
     public static void OpenPicture(Window owner, FileItem f)
     {
         try { Process.Start(new ProcessStartInfo(f.Path) { UseShellExecute = true }); } // always a .png, named by us
-        catch (Win32Exception ex) { MessageBox.Show(owner, $"The picture could not be opened.\n\n{ex.Message}", owner.Title); }
+        catch (Win32Exception ex) { MessageWindow.Show(owner, $"The picture could not be opened.\n\n{ex.Message}", owner.Title); }
     }
 
     // --- Sealed messages
@@ -845,14 +844,14 @@ public partial class MainWindow : Window
         {
             var to = Chosen;
             if (to.Select(x => Problem(x, text, files)).FirstOrDefault(p => p is not null) is { } why)
-                MessageBox.Show(this, $"{why}\n\nNothing was sent. Hold Ctrl and click a person to leave them out.", Title);
+                MessageWindow.Show(this, $"{why}\n\nNothing was sent. Hold Ctrl and click a person to leave them out.", Title);
             else if (to.Count > 0) await SendToAsync(c, to, text, files);
             return;
         }
         if (c.ReplyTo is { } line) text = ChatLine.Reply(line.Mine ? settings.Name : c.Name, line, text);
         if (Problem(c, text, files) is { } problem)
         {
-            MessageBox.Show(this, problem, Title);
+            MessageWindow.Show(this, problem, Title);
             return;
         }
         Input.Clear();
@@ -887,13 +886,13 @@ public partial class MainWindow : Window
         FileItem[] files = [.. c.Attached];
         if (text == "" && files.Length == 0)
         {
-            MessageBox.Show(this, "Write the message first, then choose who gets it.", Title);
+            MessageWindow.Show(this, "Write the message first, then choose who gets it.", Title);
             return;
         }
         var able = people.Where(x => !client.IsMe(x.Peer) && Problem(x, text, files) is null).ToList();
         if (able.Count == 0)
         {
-            MessageBox.Show(this, Problem(c, text, files) ?? "There is nobody else to send it to.", Title);
+            MessageWindow.Show(this, Problem(c, text, files) ?? "There is nobody else to send it to.", Title);
             return;
         }
         var pick = new PickPeopleWindow(able, c.IsSeveral ? Chosen : [c], files.Length > 0) { Owner = this };
@@ -908,7 +907,7 @@ public partial class MainWindow : Window
         try { parcels = [.. chosen.Select(x => (x, files.Select(f => FileItem.Offer(x.NextFileId++, f.Path, f.Picture)).ToArray()))]; } // progress is per person
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"An attached file can no longer be read, so nothing was sent.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"An attached file can no longer be read, so nothing was sent.\n\n{ex.Message}", Title);
             return;
         }
         Input.Clear();
@@ -924,7 +923,7 @@ public partial class MainWindow : Window
         var waiting = chosen.Where(x => !missed.Contains(x.Name) && x.Lines.Any(l => l.IsWaiting)).Select(x => x.Name).ToList();
         note.Status = $"Sent to {chosen.Count - missed.Count - waiting.Count}" + (waiting.Count > 0 ? $" · {string.Join(", ", waiting)} later, when online" : "");
         if (missed.Count > 0)
-            MessageBox.Show(this, $"Not sent to: {string.Join(", ", missed)}\n\nThe reason is in their chats.", Title);
+            MessageWindow.Show(this, $"Not sent to: {string.Join(", ", missed)}\n\nThe reason is in their chats.", Title);
     }
 
     /// <summary>Why this can't be sent, or null.</summary>
@@ -1022,7 +1021,7 @@ public partial class MainWindow : Window
         if (Path.GetFileName(dialog.FileName) != Whole) { Attach(dialog.FileNames); return; }
         var folder = Path.GetDirectoryName(dialog.FileName)!;
         // Open is quickly clicked by mistake, and the window starts in the folder used last.
-        if (MessageBox.Show(this, $"Attach this whole folder with everything in it?\n\n{folder}", Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (MessageWindow.Ask(this, $"Attach this whole folder with everything in it?\n\n{folder}", Title))
             Attach([folder]);
     }
 
@@ -1051,7 +1050,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or OutOfMemoryException)
         {
-            MessageBox.Show(this, $"Could not mark the picture.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"Could not mark the picture.\n\n{ex.Message}", Title);
         }
     }
 
@@ -1089,7 +1088,7 @@ public partial class MainWindow : Window
         try { c.Attached.Add(FileItem.Offer(c.NextFileId++, path, picture)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"Could not attach {path}\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"Could not attach {path}\n\n{ex.Message}", Title);
         }
     }
 
@@ -1256,7 +1255,7 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public static string Reply(string name, ChatLine to, string text)
     {
         if (text == "") return ""; // only a picture or file
-        var about = to.Sealed ? "Sealed message" : to.Summary.ReplaceLineEndings(" "); // a sealed text is not repeated
+        var about = to.Sealed && to.Opened == "" ? "Sealed message" : to.Summary.ReplaceLineEndings(" "); // the other side may not have opened ours yet
         if (about.Length > 150) about = about[..(char.IsHighSurrogate(about[149]) ? 149 : 150)] + "…";
         return $"> {name}: {about}\n{(text.StartsWith('>') ? "\n" : "")}{text}";
     }
@@ -1296,7 +1295,7 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public bool HasTick => Ticks != "";
     public bool HasTwoTicks => Ticks == "✓✓";
     public bool IsRead => Mine && Opened != "";
-    public string Tip => IsRead ? $"{Status} · {Opened}" : Status;
+    public string? Tip => IsRead ? $"{Status} · {Opened}" : Status == "" ? null : Status; // an empty text would show an empty box
     public string Mark => Status switch
     {
         _ when Mine && (Opened != "" || Status.StartsWith("Delivered")) => string.Join(" · ", new[]

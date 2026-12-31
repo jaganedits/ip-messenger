@@ -64,7 +64,7 @@ public partial class SettingsWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Your picture", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff" };
         if (dialog.ShowDialog(this) != true) return;
         try { ShowPicture(Pictures.MakeFace(dialog.FileName)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, Title); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageWindow.Show(this, ex.Message, Title); }
     }
 
     void NoPicture_Click(object sender, RoutedEventArgs e) => ShowPicture(null);
@@ -102,21 +102,21 @@ public partial class SettingsWindow : Window
 
     void Play_Click(object sender, RoutedEventArgs e)
     {
-        if (!Desktop.Play(SoundFileBox.Text.Trim())) MessageBox.Show(this, "This file cannot be played, so you hear the Windows sound. Choose a .wav file.", Title);
+        if (!Desktop.Play(SoundFileBox.Text.Trim())) MessageWindow.Show(this, "This file cannot be played, so you hear the Windows sound. Choose a .wav file.", Title);
     }
 
     void HistoryFolder_Click(object sender, RoutedEventArgs e)
     {
         var folder = Path.GetDirectoryName(History.PathFor(settings.Port))!;
         try { Directory.CreateDirectory(folder); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, Title); return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageWindow.Show(this, ex.Message, Title); return; }
         System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"");
     }
 
     void Wrong(int tab, System.Windows.Controls.Control box, string why)
     {
         Tabs.SelectedIndex = tab;
-        MessageBox.Show(this, why, Title);
+        MessageWindow.Show(this, why, Title);
         Dispatcher.BeginInvoke(() => box.Focus()); // once the page is shown
     }
 
@@ -228,7 +228,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            MessageBox.Show(this, $"The settings work now but could not be saved for next time.\n\n{ex.Message}", Title);
+            MessageWindow.Show(this, $"The settings work now but could not be saved for next time.\n\n{ex.Message}", Title);
         }
         return true;
     }
