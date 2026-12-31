@@ -7,7 +7,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 ## Install
 
 1. Download `IPMessenger.exe` and put it in a folder where it can stay, for example `Documents\IPMessenger`. Nothing else is needed (64-bit Windows 10 or 11).
-2. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and untick **Run together with the original IP Messenger**.
+2. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and switch off **Run together with the original IP Messenger**.
 3. Open `IPMessenger.exe`. Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
 4. If the Windows firewall asks, allow **Private networks**. Without this, nobody can find you.
 5. Click the settings icon (two sliders), enter your name and group, and click **Save**.
@@ -28,12 +28,12 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 - **Pin a person:** open the chat and click the pin at the top right. They stay at the top of the list.
 - **Away:** click your own picture at the bottom left and choose a message.
 - **Ticks:** one = waiting, two grey = arrived, two blue = read. People on the original IP Messenger always stay grey.
-- **Light or dark:** click the settings icon (two sliders) and choose the **Theme**.
+- **Light or dark:** click the settings icon (two sliders), then **General**, and choose the **Theme**.
 - **Closing the window** keeps the app running near the clock. To stop it, right-click its icon there and choose **Exit**.
 
 ## Update
 
-When there is a new version, a button for it stays below the list of people. Click it, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **Check for updates**, then **Update**.
+When there is a new version, a button for it stays below the list of people. Click it, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **About**, **Check for updates** and **Update**.
 
 If the update fails, do it by hand, as below.
 
@@ -44,7 +44,7 @@ Version 1.0.2 and older don't have this button. To update by hand:
 3. Open it again.
 
 Your messages, pictures and settings stay. They are in `Documents\IP Messenger`, not in the `.exe`.
-Your version is shown in the settings, next to **Check for updates**. What is new in it is on the **About** page there.
+Your version, and what is new in it, is on the **About** page of the settings.
 
 ## For developers
 
