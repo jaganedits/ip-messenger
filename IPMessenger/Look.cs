@@ -83,6 +83,10 @@ public static partial class Look
         Set("Link", "#8CCBFF", "#004E9C");
         Set("Read", "#8CCBFF", "#0067C0");
         Set("Field", "#272D34", "#FFFFFF");
+        Set("CardLine", "#363D45", "#E0E5EA"); // around and in a card of the settings
+        Set("Inset", "#1D2228", "#FFFFFF"); // a box on a card
+        Set("Edge", "#4A5663", "#C3CCD5"); // around it
+        Set("Off", "#8D98A4", "#7A8591"); // a switch
         Set("SoftButton", "#36404B", "#FFFFFF");
         Set("SoftLine", "#4A5663", "#E0E5EA");
         all["ControlCornerRadius"] = new CornerRadius(6); // more would turn check boxes into circles

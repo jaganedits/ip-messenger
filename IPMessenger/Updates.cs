@@ -48,6 +48,11 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.0.0",
+            "New settings: pages on the left, options grouped together, and switches instead of check boxes.",
+            "Your picture, name and group are on their own page, Profile.",
+            "Check for updates is now on this page.",
+            "A thin scroll bar that shows only while the mouse is over the list, the chat or the page."),
         new("1.0.14",
             "A new look, in light and dark: calmer colours, rounder messages and clearer icons.",
             "Write to yourself: click your own name in the list. Each message is there once, like notes.",

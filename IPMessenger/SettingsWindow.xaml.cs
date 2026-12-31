@@ -46,9 +46,9 @@ public partial class SettingsWindow : Window
         MinutesBox.Text = (settings.AwayAfterMinutes > 0 ? settings.AwayAfterMinutes : 10).ToString();
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
         UpdatesBox.IsChecked = settings.CheckUpdates;
-        VersionNote.Text = $"Version {Updates.Current}";
         ShowUpdate();
-        ContentRendered += (_, _) => { if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
+        ContentRendered += (_, _) => { if (UpdateNow) { Tabs.SelectedItem = AboutTab; Update_Click(this, new()); } }; // Loaded can come twice
+        SourceInitialized += (_, _) => Look.PaintTitle(this);
         Closed += (_, _) => closed.Cancel();
     }
 
@@ -56,8 +56,18 @@ public partial class SettingsWindow : Window
     {
         PictureBrush.ImageSource = Pictures.Face(picture = data);
         NoPictureButton.IsEnabled = data is not null;
-        NoPicture.Visibility = data is null ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>Without a picture, others see the first letter of the name.</summary>
+    void Name_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        You.DataContext = new Conversation(new Peer("", "", NameBox.Text, "", new(System.Net.IPAddress.None, 0), true, true, true), online: false);
+
+    void Tabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource == Tabs) (Tabs.Template.FindName("Scroller", Tabs) as System.Windows.Controls.ScrollViewer)?.ScrollToTop(); // all pages share it
+    }
+
+    void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; Links.Open(e.Uri); }
 
     void Picture_Click(object sender, RoutedEventArgs e)
     {
@@ -113,9 +123,9 @@ public partial class SettingsWindow : Window
         System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"");
     }
 
-    void Wrong(int tab, System.Windows.Controls.Control box, string why)
+    void Wrong(System.Windows.Controls.TabItem tab, System.Windows.Controls.Control box, string why)
     {
-        Tabs.SelectedIndex = tab;
+        Tabs.SelectedItem = tab;
         MessageWindow.Show(this, why, Title);
         Dispatcher.BeginInvoke(() => box.Focus()); // once the page is shown
     }
@@ -130,7 +140,7 @@ public partial class SettingsWindow : Window
     void ShowUpdate(string? note = null)
     {
         UpdateButton.Content = Updates.Found is { } r ? $"_Update to {r.Version}" : "Check for _updates";
-        UpdateNote.Text = note ?? (Updates.Found is null ? $"You have version {Updates.Current}."
+        UpdateNote.Text = note ?? (Updates.Found is null ? $"Version {Updates.Current}"
             : $"You have version {Updates.Current}. Updating saves these settings, then closes the app and opens it again.");
         UpdateButton.IsEnabled = true;
     }
@@ -164,18 +174,18 @@ public partial class SettingsWindow : Window
         var minutes = 0;
         if (IdleBox.IsChecked == true && (!int.TryParse(MinutesBox.Text, out minutes) || minutes is < 1 or > 600))
         {
-            Wrong(3, MinutesBox, "Enter a number of minutes from 1 to 600.");
+            Wrong(AwayTab, MinutesBox, "Enter a number of minutes from 1 to 600.");
             return false;
         }
         if (HotkeyBox.IsChecked == true && LetterBox.Text is not [>= 'A' and <= 'Z'])
         {
-            Wrong(0, LetterBox, "Enter one letter from A to Z for the hotkey.");
+            Wrong(GeneralTab, LetterBox, "Enter one letter from A to Z for the hotkey.");
             return false;
         }
         string[] extra = [.. ExtraBox.Text.Split('\n').Select(a => a.Trim()).Where(a => a != "")];
         if (extra.FirstOrDefault(a => !Settings.IsAddress(a)) is { } wrong)
         {
-            Wrong(4, ExtraBox, $"\"{wrong}\" is not an address. Use four numbers, for example 192.168.5.255.");
+            Wrong(NetworkTab, ExtraBox, $"\"{wrong}\" is not an address. Use four numbers, for example 192.168.5.255.");
             return false;
         }
         var megabytes = settings.AutoSaveMB;
@@ -183,7 +193,7 @@ public partial class SettingsWindow : Window
         {
             if (!int.TryParse(MegabytesBox.Text, out megabytes) || megabytes is < 1 or > 10_000)
             {
-                Wrong(2, MegabytesBox, "Enter a size from 1 to 10000 MB.");
+                Wrong(FilesTab, MegabytesBox, "Enter a size from 1 to 10000 MB.");
                 return false;
             }
             try
@@ -193,7 +203,7 @@ public partial class SettingsWindow : Window
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                Wrong(2, FolderBox, $"This folder cannot be used.\n\n{ex.Message}");
+                Wrong(FilesTab, FolderBox, $"This folder cannot be used.\n\n{ex.Message}");
                 return false;
             }
             settings.SaveFolder = FolderBox.Text;
