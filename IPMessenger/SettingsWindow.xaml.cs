@@ -30,7 +30,8 @@ public partial class SettingsWindow : Window
         OpenedBox.IsChecked = settings.TellOpened;
         LockBox.IsChecked = settings.AwayWhenLocked;
         ExtraBox.Text = string.Join(Environment.NewLine, settings.ExtraAddresses);
-        PortNote.Text = $"This app uses port {settings.Port} (UDP and TCP). A firewall between the offices must let it through.";
+        PortNote.Text = $"This app uses port {settings.Port}, or {settings.Port + 1} together with the original (UDP and TCP). A firewall between the offices must let it through.";
+        BesideBox.IsChecked = settings.Beside;
         KeepBox.IsChecked = settings.KeepHistory;
         AutoSaveBox.IsChecked = settings.AutoSave;
         MegabytesBox.Text = settings.AutoSaveMB.ToString();
@@ -203,6 +204,7 @@ public partial class SettingsWindow : Window
         settings.AwayWhenLocked = LockBox.IsChecked == true;
         settings.ExtraAddresses = extra;
         settings.CheckUpdates = UpdatesBox.IsChecked == true;
+        settings.Beside = BesideBox.IsChecked == true;
         settings.KeepHistory = KeepBox.IsChecked == true;
         settings.Name = NameBox.Text;
         settings.Group = GroupBox.Text;

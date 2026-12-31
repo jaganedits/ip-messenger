@@ -27,6 +27,13 @@ public class History(string path)
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "IP Messenger",
         port == LanClient.DefaultPort ? "history.jsonl" : $"history-{port}.jsonl");
 
+    /// <summary>Whose conversation it is, as known from the history.</summary>
+    public static Peer PeerOf(HistoryEntry e) => new(e.User, e.Host, e.Nick, e.Group ?? "", new(System.Net.IPAddress.None, 0), true, true, false);
+
+    /// <summary>For each <see cref="Peer.Key"/> the <see cref="Peer.Person"/>, by the name they had last.</summary>
+    public static Dictionary<string, string> People(IEnumerable<HistoryEntry> all) =>
+        all.GroupBy(e => PeerOf(e).Key).ToDictionary(g => g.Key, g => PeerOf(g.Last()).Person);
+
     public void Add(HistoryEntry entry) => AddAll([entry]);
 
     public void AddAll(IReadOnlyCollection<HistoryEntry> entries)

@@ -108,7 +108,10 @@
                     <TextBox x:Name="ExtraBox" AutomationProperties.Name="Extra addresses, one per line" AcceptsReturn="True" Height="150" VerticalScrollBarVisibility="Auto" />
                     <TextBlock Style="{StaticResource Note}"
                                Text="People on your own network are found without this. For another office or floor, enter its broadcast address, for example 192.168.5.255, or the address of one PC." />
-                    <TextBlock x:Name="PortNote" Style="{StaticResource Note}" />
+                    <CheckBox x:Name="BesideBox" Content="_Run together with the original IP Messenger" Margin="0,16,0,0" />
+                    <TextBlock Style="{StaticResource Note}" Margin="0,2,0,0"
+                               Text="Then both can run, whichever starts first. Colleagues on the original see you twice, once for each app. This works after the next start." />
+                    <TextBlock x:Name="PortNote" Style="{StaticResource Note}" Margin="0,16,0,0" />
                 </StackPanel>
             </TabItem>
             <TabItem Header="History">

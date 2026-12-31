@@ -554,6 +554,35 @@ try
 }
 finally { Directory.Delete(root, true); }
 
+// --- One person, two apps
+{
+    Peer P(string user, string host, string nick) => new(user, host, nick, "", any, true, true, true);
+    var before = P("u5-<8aba9573454aa811>", "PC-G", "Gautham");
+    Check("the original and this app are the same person", before.Person == P("U5-<af65029dfe0242d9>", "pc-g", "gautham").Person);
+    Check("a PC with a new owner is another person", before.Person != P("u5-<af65029dfe0242d9>", "PC-G", "Naveen").Person && before.Person != P("u5-<af65029dfe0242d9>", "PC-H", "Gautham").Person);
+
+    HistoryEntry E(string user, string nick) => new(DateTime.Now, user, "PC-G", nick, false, "x", [], "");
+    var persons = History.People([E("u5-<8aba9573454aa811>", "Old name"), E("u5-<8aba9573454aa811>", "Gautham"), E("u5-<af65029dfe0242d9>", "Gautham"), E("u5-<1111111111111111>", "Naveen")]);
+    Check("the history joins them by their last name", persons.Count == 3 && persons.Values.Distinct().Count() == 2);
+
+    // Another app takes over the same address and port.
+    using var one = new LanClient("eve", "PC-E", keyA, any, []);
+    _ = one.RunAsync();
+    List<string> came = [], left = [];
+    one.PeerOnline += x => came.Add(x.Nick);
+    one.PeerOffline += x => left.Add(x.Nick);
+    using var wire = new UdpClient(any);
+    foreach (var name in new[] { "first", "second" })
+    {
+        var hello = new Packet(1, name, "PC-W", Cmd.BrEntry, name).ToBytes();
+        wire.Send(hello, hello.Length, one.LocalEndPoint);
+        await Task.Delay(200);
+    }
+    Check("a new app at the same address replaces the one before", came.SequenceEqual(["first", "second"]) && left.SequenceEqual(["first"]));
+    using var next = new LanClient("fay", "PC-F", keyB, any, [], home: 24255);
+    Check("beside the original only on another port", next.Beside && !one.Beside);
+}
+
 a.Dispose();
 Check("leaving is noticed", await Within(aLeft.Task));
 b.Dispose();

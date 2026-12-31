@@ -20,17 +20,18 @@ public partial class HistoryWindow : Window
         public override string ToString() => $"{Who}, {When}: {Entry.Shown}"; // for screen readers
     }
 
-    /// <param name="Key">Same as <see cref="Peer.Key"/>. Null = everyone.</param>
+    /// <param name="Key">Same as <see cref="Peer.Person"/>. Null = everyone.</param>
     record Person(string? Key, string Name) { public override string ToString() => Name; }
 
-    static string KeyOf(HistoryEntry e) => $"{e.User}\n{e.Host}".ToUpperInvariant();
+    readonly Dictionary<string, string> persons;
+    string KeyOf(HistoryEntry e) => persons[History.PeerOf(e).Key];
 
-    /// <param name="only">Show this person's messages first, or null for everyone's.</param>
+    /// <param name="only">A <see cref="Peer.Key"/>. Show this person's messages first, or null for everyone's.</param>
     /// <param name="show">Makes the line that a chat would show.</param>
     public HistoryWindow(List<HistoryEntry> all, string? only, Func<HistoryEntry, ChatLine> show, Action<HistoryEntry> open)
     {
         InitializeComponent();
-        (this.all, this.show, this.open) = (all, show, open);
+        (this.all, this.show, this.open, persons) = (all, show, open, History.People(all));
         People.ItemsSource = all.GroupBy(KeyOf).Select(g => new Person(g.Key, $"{Crypto.PlainName(g.Last().Nick)} ({g.Last().Host})"))
             .OrderBy(p => p.Name).Prepend(new Person(null, "Everyone")).ToList();
         pause.Tick += (_, _) => Search();
@@ -40,6 +41,7 @@ public partial class HistoryWindow : Window
 
     public void ShowPerson(string? key)
     {
+        if (key is not null) key = persons.GetValueOrDefault(key, key);
         People.SelectedItem = People.Items.Cast<Person>().FirstOrDefault(p => p.Key == key) ?? People.Items[0];
         Search();
     }

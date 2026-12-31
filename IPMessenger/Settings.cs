@@ -46,6 +46,9 @@ public class Settings
     public string SaveFolder { get; set; } = Downloads;
     static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+    /// <summary>Leave the port to the original IP Messenger, so that both can run.</summary>
+    public bool Beside { get; set; }
+
     [JsonIgnore] public int Port { get; private set; } = LanClient.DefaultPort;
 
     static string PathFor(int port) => Path.ChangeExtension(History.PathFor(port).Replace("history", "settings"), ".json");

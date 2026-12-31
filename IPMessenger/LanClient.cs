@@ -13,6 +13,9 @@ public record Peer(string User, string Host, string Nick, string Group, IPEndPoi
 {
     // Same identity rule as the original app: user + PC name, because one PC can have several IPs.
     public string Key => $"{User}\n{Host}".ToUpperInvariant();
+    /// <summary>Someone who changes from the original to this app gets another key. Login, PC and name together stay.
+    /// Login and PC are not enough: a PC can be passed on, and many are called alike.</summary>
+    public string Person => $"{Crypto.PlainName(User)}\n{Host}\n{Crypto.PlainName(Nick)}".ToUpperInvariant();
 }
 
 /// <param name="Sealed">Hidden until the reader opens it. Then call <see cref="LanClient.TellOpenedAsync"/>.</param>
@@ -37,6 +40,7 @@ public sealed partial class LanClient : IDisposable
     string? awayText;
     readonly Dictionary<string, DateTime> autoReplies = [];
     readonly IPEndPoint[]? fixedTargets;
+    readonly int home;
     /// <summary>More places to announce ourselves, such as another office's broadcast address.</summary>
     public IPAddress[] Extra { get; set; } = [];
     readonly ConcurrentDictionary<string, Peer> peers = new();
@@ -80,7 +84,8 @@ public sealed partial class LanClient : IDisposable
     static string PictureId(byte[]? picture) => picture is null ? "" : Convert.ToHexString(SHA256.HashData(picture))[..16];
 
     /// <param name="targets">Where to announce ourselves. Null = broadcast on every network adapter.</param>
-    public LanClient(string user, string host, RSA key, IPEndPoint bind, IPEndPoint[]? targets = null)
+    /// <param name="home">The port that everyone uses, if ours is the one after it because the original runs on this PC too.</param>
+    public LanClient(string user, string host, RSA key, IPEndPoint bind, IPEndPoint[]? targets = null, int home = 0)
     {
         (this.user, nick, this.host, this.key, fixedTargets) = (Crypto.SignedName(user, key), user, host, key, targets);
         udp = new UdpClient(AddressFamily.InterNetwork) { ExclusiveAddressUse = true, EnableBroadcast = true };
@@ -92,11 +97,15 @@ public sealed partial class LanClient : IDisposable
             udp.Client.Bind(bind);
             files = new TcpListener(bind.Address, LocalEndPoint.Port) { ExclusiveAddressUse = true };
             files.Start();
+            this.home = home == 0 ? LocalEndPoint.Port : home;
         }
         catch { udp.Dispose(); throw; }
     }
 
     public IPEndPoint LocalEndPoint => (IPEndPoint)udp.Client.LocalEndPoint!;
+
+    /// <summary>The original runs on this PC too. Others announce themselves only to its port, so we have to ask who is there.</summary>
+    public bool Beside => LocalEndPoint.Port != home;
 
     public async Task RunAsync()
     {
@@ -194,6 +203,12 @@ public sealed partial class LanClient : IDisposable
         }
         finally { pending.TryRemove(packet.No, out _); }
     }
+
+    /// <summary>As last heard from them. Null if they are not online.</summary>
+    public Peer? Online(Peer p) => peers.GetValueOrDefault(p.Key);
+
+    /// <summary>The same person's other app on the same PC.</summary>
+    public Peer? OtherApp(Peer p) => peers.Values.FirstOrDefault(x => x.Key != p.Key && x.Person == p.Person && x.EndPoint.Address.Equals(p.EndPoint.Address));
 
     /// <summary>They use this app too, so they understand that an ordinary message was read. The original only knows that for sealed ones.</summary>
     public bool RunsThisApp(Peer p) => sameApp.Contains(p.Key);
@@ -295,7 +310,7 @@ public sealed partial class LanClient : IDisposable
         if (p.Mode == Cmd.SendInfo)
         {
             if (!p.Body.StartsWith("IPMessenger ")) return;
-            sameApp.Add(of.Key);
+            if (sameApp.Add(of.Key)) PeerOnline?.Invoke(of); // it is known only now
             var id = p.Body.Split(PictureMark).ElementAtOrDefault(1) ?? "";
             if (id == pictureIds.GetValueOrDefault(of.Key, "")) return;
             if (id != "")
@@ -395,6 +410,8 @@ public sealed partial class LanClient : IDisposable
             Away = p.Has(Cmd.Away),
             TakesPictures = p.Has(Cmd.CapPictures)
         };
+        // One app per address and port: whoever was there before is gone.
+        foreach (var gone in peers.Values.Where(x => x.EndPoint.Equals(from) && x.Key != peer.Key).ToList()) Leave(gone.Key);
         peers[peer.Key] = peer;
         heard?.Add(peer.Key);
         PeerOnline?.Invoke(peer);
@@ -428,8 +445,9 @@ public sealed partial class LanClient : IDisposable
     void Broadcast(uint command)
     {
         var bytes = Entry(command).ToBytes();
-        var port = LocalEndPoint.Port;
-        foreach (var t in (fixedTargets ?? BroadcastTargets(port)).Concat(Extra.Select(x => new IPEndPoint(x, port)))) TrySend(bytes, t);
+        foreach (var t in fixedTargets ?? []) TrySend(bytes, t);
+        foreach (var port in new[] { home, home + 1 }.Where(x => x <= IPEndPoint.MaxPort)) // the second one is for those who run beside the original
+            foreach (var t in (fixedTargets is null ? BroadcastTargets(port) : []).Concat(Extra.Select(x => new IPEndPoint(x, port)))) TrySend(bytes, t);
     }
 
     void TrySend(byte[] bytes, IPEndPoint to)

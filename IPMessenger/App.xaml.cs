@@ -54,9 +54,13 @@ public partial class App : Application
 
         try
         {
-            var client = new LanClient(Environment.UserName, Environment.MachineName,
-                Crypto.LoadOrCreateKey(), new IPEndPoint(IPAddress.Any, port));
-            var window = new MainWindow(client, new History(History.PathFor(port)), Settings.Load(port));
+            var settings = Settings.Load(port);
+            var key = Crypto.LoadOrCreateKey();
+            LanClient Open(int at) => new(Environment.UserName, Environment.MachineName, key, new IPEndPoint(IPAddress.Any, at), home: port);
+            LanClient client;
+            try { client = Open(settings.Beside ? port + 1 : port); }
+            catch (SocketException) when (!settings.Beside) { client = Open(port + 1); } // the original is running
+            var window = new MainWindow(client, new History(History.PathFor(port)), settings);
             if (e.Args.Contains("hidden")) new WindowInteropHelper(window).EnsureHandle();
             else window.Show();
             window.Start();
@@ -64,7 +68,7 @@ public partial class App : Application
         }
         catch (SocketException ex)
         {
-            MessageBox.Show($"Port {port} is not available. If the original IP Messenger is running, exit it from the tray and try again.\n\n{ex.Message}",
+            MessageBox.Show($"The ports {port} and {port + 1} are not available. Another program is using them.\n\n{ex.Message}",
                 "IP Messenger", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown(1);
         }

@@ -84,7 +84,8 @@ public partial class MainWindow : Window
         client.PeerOnline += p =>
         {
             var c = Find(p);
-            SetPeer(c, p, online: true);
+            // With both apps on one PC, this one is better: it knows more.
+            if (!c.Online || c.Peer.Key == p.Key || !client.RunsThisApp(c.Peer)) SetPeer(c, p, online: true);
             foreach (var l in c.Lines.Where(l => l.OwesNotice).ToList()) TellOpened(c, l);
             SendWaiting(c);
         };
@@ -99,7 +100,7 @@ public partial class MainWindow : Window
         idleTimer.Tick += (_, _) => AwayWhenIdle();
         idleTimer.Start();
         // Someone who seems online but did not answer.
-        retryTimer.Tick += (_, _) => { foreach (var c in people.Where(c => c.Online).ToList()) { SendWaiting(c); TellRead(c); } };
+        retryTimer.Tick += (_, _) => { foreach (var c in people.Where(c => c.Online).ToList()) { SendWaiting(c); TellRead(c); } if (client.Beside) _ = client.RefreshAsync(); };
         retryTimer.Start();
         SystemEvents.SessionSwitch += (_, e) => Dispatcher.BeginInvoke(() =>
         {
@@ -144,6 +145,8 @@ public partial class MainWindow : Window
             return 0;
         });
         SetHotkey();
+        if (client.Beside && !settings.Beside)
+            Notify(null, "The original IP Messenger is running too", "Both work. Colleagues on the original see you twice, once for each app.");
         try { await client.RunAsync(); }
         catch (Exception ex) { MessageBox.Show(this, $"The network connection stopped: {ex.Message}", Title); }
     }
@@ -313,7 +316,7 @@ public partial class MainWindow : Window
         foreach (var g in added.Select(Own).GroupBy(KeyOf))
         {
             var last = g.Last();
-            var c = Find(new Peer(last.User, last.Host, last.Nick, last.Group, new(System.Net.IPAddress.None, 0), true, true, false));
+            var c = Find(History.PeerOf(last));
             c.Merge(Recent(g).Select(Saved));
         }
         return $"{added.Count} messages with {added.Select(KeyOf).Distinct().Count()} people were added, from {added[0].Time:d MMM yyyy} to {added[^1].Time:d MMM yyyy}.";
@@ -324,7 +327,7 @@ public partial class MainWindow : Window
         && Crypto.PlainName(e.User).Equals(Crypto.PlainName(client.User), StringComparison.OrdinalIgnoreCase)
             ? e with { User = client.User, Host = client.Host, Nick = settings.Name } : e;
 
-    static string KeyOf(HistoryEntry e) => $"{e.User}\n{e.Host}".ToUpperInvariant();
+    static string KeyOf(HistoryEntry e) => History.PeerOf(e).Key;
 
     void History_Click(object sender, RoutedEventArgs e) => ShowHistory(null);
 
@@ -344,13 +347,17 @@ public partial class MainWindow : Window
         {
             BringBack();
             // Everyone in the history is in the list, unless they were removed when they went offline.
-            Select(Find(new Peer(found.User, found.Host, found.Nick, found.Group, new(System.Net.IPAddress.None, 0), true, true, false)));
+            Select(Find(History.PeerOf(found)));
         }) { Owner = this }.Show();
     }
 
+    /// <summary>Also finds someone who changed from the original to this app, or runs both.</summary>
     Conversation Find(Peer p)
     {
-        var c = people.FirstOrDefault(x => x.Peer.Key == p.Key);
+        // While they are online, only from the same address: nobody else can slip into the chat.
+        // What waits is not handed to a new key by itself. It stays in its own chat, to be cancelled or sent again.
+        var c = people.FirstOrDefault(x => x.Peer.Key == p.Key) ?? people.FirstOrDefault(x => x.Peer.Person == p.Person
+            && (p.EndPoint.Address.Equals(System.Net.IPAddress.None) || (x.Online ? x.Peer.EndPoint.Address.Equals(p.EndPoint.Address) : !x.Lines.Any(l => l.IsWaiting))));
         if (c is null) people.Add(c = new Conversation(p, online: false));
         return c;
     }
@@ -358,6 +365,8 @@ public partial class MainWindow : Window
     void OnOffline(Peer p)
     {
         var c = Find(p);
+        if (c.Online && c.Peer.Key != p.Key) return; // the chat goes on with their other app
+        if (client.OtherApp(p) is { } other) { SetPeer(c, other, online: true); return; }
         if (c.Lines.Count == 0 && !PeopleList.SelectedItems.Contains(c)) people.Remove(c);
         else SetPeer(c, p, online: false);
     }
@@ -372,6 +381,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the window again, from the tray or behind other windows.</summary>
     public void BringBack()
     {
+        ShowActivated = true; // see NotifyQuietly. Without it, a maximized window cannot be shown.
         Show();
         if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
         Activate();
@@ -388,10 +398,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            foreach (var g in history.Load().Select(Own).GroupBy(KeyOf))
+            // Two apps of one person are one chat. What still waits is only for whom it was written to.
+            foreach (var g in history.Load().Select(Own).GroupBy(KeyOf)
+                .GroupBy(k => k.Any(e => e.Mine && e.Status == ChatLine.Waiting) ? k.Key : History.PeerOf(k.Last()).Person, (_, keys) => keys.SelectMany(k => k).OrderBy(e => e.Time).ToList()))
             {
                 var last = g.Last();
-                var c = new Conversation(new Peer(last.User, last.Host, last.Nick, last.Group ?? "", new(System.Net.IPAddress.None, 0), true, true, false), online: false);
+                var c = new Conversation(History.PeerOf(last), online: false);
                 foreach (var e in Recent(g))
                 {
                     c.Add(e.Mine && e.Status == ChatLine.Waiting ? StillWaiting(c, e) : Saved(e));
@@ -415,7 +427,7 @@ public partial class MainWindow : Window
         var kept = (e.Pictures ?? []).Select(p => Path.Combine(pictures, Path.GetFileName(p))).ToLookup(File.Exists);
         var gone = e.Files.Select(f => $"Attached: {f}").Concat(kept[false].Select(_ => "Attached: a picture that is no longer there"));
         return new ChatLine(e.Mine, string.Join("\n", gone.Prepend(e.Text).Where(s => s != "")), [.. kept[true].Select(FileItem.Kept)])
-        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true };
+        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true, With = History.PeerOf(e) };
     }
 
     /// <summary>A message that could not be sent before this app was closed.</summary>
@@ -425,7 +437,7 @@ public partial class MainWindow : Window
         {
             FileItem[] files = [.. (e.Pictures ?? []).Select(p => FileItem.Offer(c.NextFileId++, Path.Combine(pictures, Path.GetFileName(p)), picture: true)),
                 .. (e.ToSend ?? []).Select(p => FileItem.Offer(c.NextFileId++, p))];
-            return new(true, e.Text, files) { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, ToSeveral = e.ToSeveral, Stored = true };
+            return new(true, e.Text, files) { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, ToSeveral = e.ToSeveral, Stored = true, With = History.PeerOf(e) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -438,8 +450,9 @@ public partial class MainWindow : Window
         // What is in the file already must stay right, or a sent message would be sent again.
         if (!settings.KeepHistory && !line.Stored) return;
         line.Stored = true;
+        line.With ??= c.Peer; // a line that is saved again must be found under the same key
         var kept = line.Files.ToLookup(f => f.Picture && (!f.Incoming || f.State == FileState.Done));
-        try { history.Add(new(line.Time, c.Peer.User, c.Peer.Host, c.Peer.Nick, mine, line.Text, [.. kept[false].Select(f => f.Label)], line.Status,
+        try { history.Add(new(line.Time, line.With.User, line.With.Host, c.Peer.Nick, mine, line.Text, [.. kept[false].Select(f => f.Label)], line.Status,
             mine || line.Sealed || line.Files.Any(f => f.Picture) ? line.No : 0, line.Sealed, line.Opened,
             kept[true].Any() ? [.. kept[true].Select(f => Path.GetFileName(f.Path))] : null,
             line.IsWaiting && kept[false].Any() ? [.. kept[false].Select(f => f.Path)] : null, line.ToSeveral, c.Peer.Group)); }
@@ -456,8 +469,10 @@ public partial class MainWindow : Window
     void OnMessage(Peer from, Message m)
     {
         var c = Find(from);
+        if (c.Peer.Key != from.Key && client.Online(from) is { } now) SetPeer(c, now, online: true); // answer where they write
         var line = new ChatLine(false, m.Text, m.Files)
         {
+            With = from,
             No = m.No, Sealed = m.Sealed,
             Status = string.Join(" · ", new[] { m.ToSeveral ? "Sent to several people" : "", m.Encrypted ? "" : "Not encrypted" }.Where(s => s != ""))
         };
@@ -483,12 +498,15 @@ public partial class MainWindow : Window
         foreach (var f in wanted) await FetchPictureAsync(c, line, f);
     }
 
+    /// <summary>The app that offered the file. The person may have another one by now.</summary>
+    Peer Sender(Conversation c, FileItem f) => c.Lines.FirstOrDefault(l => l.Files.Contains(f))?.With is { } p && client.Online(p) is { } now ? now : c.Peer;
+
     async Task FetchPictureAsync(Conversation c, ChatLine line, FileItem f)
     {
         try { Directory.CreateDirectory(pictures); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { f.Fail($"Not saved. {ex.Message}"); return; }
         var atEnd = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 1;
-        await client.DownloadAsync(c.Peer, f, pictures);
+        await client.DownloadAsync(Sender(c, f), f, pictures);
         if (f.State != FileState.Done) return;
         Save(c, line, mine: false);
         if (c == Current && atEnd) _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, Scroller.ScrollToEnd);
@@ -579,12 +597,12 @@ public partial class MainWindow : Window
     async void TellOpened(Conversation c, ChatLine line)
     {
         line.OwesNotice = false; // not twice at the same time
-        line.OwesNotice = !c.Online || !await client.TellOpenedAsync(c.Peer, line.No);
+        line.OwesNotice = client.Online(line.With ?? c.Peer) is not { } sender || !await client.TellOpenedAsync(sender, line.No);
     }
 
     void OnOpened(Peer by, uint no)
     {
-        var c = people.FirstOrDefault(x => x.Peer.Key == by.Key);
+        var c = people.FirstOrDefault(x => (x.Peer.Key == by.Key || x.Peer.Person == by.Person) && x.Lines.Any(l => l.Mine && l.No == no));
         if (c?.Lines.FirstOrDefault(l => l.Mine && l.No == no) is not { } last) return;
         // Those before an ordinary message were read with it. A sealed one is opened by itself.
         foreach (var line in c.Lines.Where(l => l.Mine && l.Opened == "" && (l == last
@@ -907,7 +925,7 @@ public partial class MainWindow : Window
             left -= f.Size;
             try { Directory.CreateDirectory(settings.SaveFolder); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { f.Fail($"Not saved. {ex.Message}"); return; }
-            await client.DownloadAsync(c.Peer, f, settings.SaveFolder, most: f.Size);
+            await client.DownloadAsync(Sender(c, f), f, settings.SaveFolder, most: f.Size);
         }
     }
 
@@ -981,7 +999,7 @@ public partial class MainWindow : Window
                 var dialog = new OpenFolderDialog { Title = $"Choose where to save {file.Name}", InitialDirectory = saveFolder };
                 if (dialog.ShowDialog(this) != true) return;
                 saveFolder = dialog.FolderName;
-                _ = client.DownloadAsync(c.Peer, file, saveFolder);
+                _ = client.DownloadAsync(Sender(c, file), file, saveFolder);
                 break;
         }
     }
@@ -1130,6 +1148,8 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public bool Sealed { get; init; }
     /// <summary>When a sealed message was opened, as text. Empty until then.</summary>
     public string Opened { get; set; } = "";
+    /// <summary>The app at the other end, as <see cref="Conversation.Peer"/> was then. Null = not saved yet.</summary>
+    public Peer? With { get; set; }
     /// <summary>A sealed message to us that we have not opened yet.</summary>
     public bool Hidden => !Mine && Sealed && Opened == "";
     /// <summary>We opened it, but the sender does not know yet.</summary>
