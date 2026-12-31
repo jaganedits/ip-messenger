@@ -1,0 +1,67 @@
+<Window x:Class="IPMessenger.MarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:IPMessenger"
+        Background="{DynamicResource Page}" Title="Mark the picture" MinWidth="620" MinHeight="300" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style x:Key="Color" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Color" />
+            <Setter Property="ToolTip" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Width="30" Height="36" Background="Transparent">
+                            <Ellipse x:Name="Ring" Width="26" Height="26" StrokeThickness="2" Stroke="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Hidden" />
+                            <Ellipse Width="18" Height="18" Fill="{TemplateBinding Foreground}" Stroke="#80808080" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Window.CommandBindings>
+        <CommandBinding Command="Undo" Executed="Undo_Executed" CanExecute="Undo_CanExecute" />
+    </Window.CommandBindings>
+    <DockPanel Margin="16,4,16,16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
+            <StackPanel x:Name="Tools" Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE70F;" ToolTip="Pen" AutomationProperties.Name="Pen" />
+                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE738;" ToolTip="Line" AutomationProperties.Name="Line" />
+                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE739;" ToolTip="Box" AutomationProperties.Name="Box" />
+                <RadioButton Style="{StaticResource Icon}" GroupName="Tool" Content="&#xE72B;" AutomationProperties.Name="Arrow"
+                             ToolTip="Arrow: start where it should point. At the other end you can write a note." />
+            </StackPanel>
+            <StackPanel x:Name="Colors" Orientation="Horizontal" Margin="12,0">
+                <RadioButton Style="{StaticResource Color}" Foreground="#FF0000" AutomationProperties.Name="Red" />
+                <RadioButton Style="{StaticResource Color}" Foreground="#00C800" AutomationProperties.Name="Green" />
+                <RadioButton Style="{StaticResource Color}" Foreground="#0000FF" AutomationProperties.Name="Blue" />
+                <RadioButton Style="{StaticResource Color}" Foreground="#FFFF00" AutomationProperties.Name="Yellow" />
+            </StackPanel>
+            <Button Style="{StaticResource Icon}" Content="&#xE7A7;" Command="Undo" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="AgainButton" Content="Capture _again" Click="Again_Click" />
+                <Button Content="OK" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="Done_Click" MinWidth="80" Margin="8,0,0,0" />
+                <Button Content="Cancel" IsCancel="True" MinWidth="80" Margin="8,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <Grid>
+            <Viewbox StretchDirection="DownOnly">
+                <!-- As large as the picture in pixels, so a mark has the same place here and in the file. -->
+                <Grid x:Name="Paper" Cursor="Cross" ClipToBounds="True" Background="Transparent"
+                      MouseLeftButtonDown="Paper_MouseDown" MouseMove="Paper_MouseMove" MouseLeftButtonUp="Paper_MouseUp" LostMouseCapture="Paper_Drawn">
+                    <Image x:Name="Shown" Stretch="Fill" AutomationProperties.Name="The picture" />
+                    <l:Marks x:Name="Marks" />
+                </Grid>
+            </Viewbox>
+            <Canvas x:Name="Over">
+                <TextBox x:Name="NoteBox" Width="180" MaxLength="100" Visibility="Collapsed" AutomationProperties.Name="Note at the arrow"
+                         ToolTip="Enter to add the note, Esc for an arrow without one" PreviewKeyDown="Note_PreviewKeyDown" LostKeyboardFocus="Note_LostFocus" />
+            </Canvas>
+        </Grid>
+    </DockPanel>
+</Window>

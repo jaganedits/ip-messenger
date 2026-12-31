@@ -20,6 +20,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Look.Apply();
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((w, _) => Look.PaintTitle((Window)w)));
         var port = e.Args.Length > 0 && ushort.TryParse(e.Args[0], out var p) && p > 0 ? p : LanClient.DefaultPort;
 
         // Started a second time: bring the running window back instead.

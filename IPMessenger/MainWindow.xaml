@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:IPMessenger"
         PreviewKeyDown="Window_PreviewKeyDown"
-        Title="IP Messenger" Width="900" Height="600" MinWidth="660" MinHeight="360">
+        Background="{DynamicResource Page}" Title="IP Messenger" Width="980" Height="640" MinWidth="720" MinHeight="360">
     <Window.Resources>
         <!-- The text of a message, so it can be selected and copied. -->
         <DataTemplate x:Key="PlainText">
@@ -18,71 +18,78 @@
         <DataTemplate x:Key="RichText">
             <TextBlock l:Links.Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
         </DataTemplate>
-        <!-- Icon buttons: the Content is a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
-        <Style x:Key="Icon" TargetType="ButtonBase">
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ButtonBase">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6">
-                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Over" Property="Background" Value="#28808080" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Over" Property="Background" Value="#48808080" />
-                            </Trigger>
-                            <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
-    <Grid Margin="12">
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" />
-            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="56" />
+            <ColumnDefinition Width="300" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
+        <DockPanel LastChildFill="False" Margin="0,8">
+            <RadioButton x:Name="ChatsView" DockPanel.Dock="Top" Style="{StaticResource Rail}" Content="&#xE8BD;" GroupName="View" Checked="View_Checked"
+                         ToolTip="Chats, the newest first" AutomationProperties.Name="Chats" />
+            <RadioButton x:Name="GroupsView" DockPanel.Dock="Top" Style="{StaticResource Rail}" Content="&#xE716;" GroupName="View" Checked="View_Checked"
+                         ToolTip="People under their group" AutomationProperties.Name="Groups" />
+            <Button DockPanel.Dock="Top" Style="{StaticResource Rail}" Content="&#xE81C;" Click="History_Click"
+                    ToolTip="History: read and search old messages" AutomationProperties.Name="History" />
+            <!-- Your own face. A click opens the away messages. -->
+            <ComboBox x:Name="StatusBox" DockPanel.Dock="Bottom" Width="40" Height="40" MinWidth="0" AutomationProperties.Name="Your status"
+                      SelectionChanged="Status_SelectionChanged">
+                <ComboBox.ToolTip>
+                    <ToolTip Content="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource Self}}"
+                             ContentStringFormat="Your status: {0}. Click to change it. An away message is sent as an automatic reply." />
+                </ComboBox.ToolTip>
+                <ComboBox.Template>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Viewbox Width="36" Height="36"><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Face}" /></Viewbox>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Right" HorizontalOffset="8" AllowsTransparency="True" Focusable="False">
+                                <Border Background="{DynamicResource ComboBoxDropDownBackground}" BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="200" MaxWidth="420">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="{TemplateBinding MaxDropDownHeight}"><ItemsPresenter /></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </ComboBox.Template>
+            </ComboBox>
+            <Button DockPanel.Dock="Bottom" Style="{StaticResource Rail}" Content="&#xE713;" Click="Settings_Click"
+                    ToolTip="Settings" AutomationProperties.Name="Settings" />
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="{DynamicResource ListBoxBackground}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
         <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE713;" Click="Settings_Click"
-                        ToolTip="Settings" AutomationProperties.Name="Settings" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE81C;" Click="History_Click"
-                        ToolTip="History: read and search old messages" AutomationProperties.Name="History" />
+            <DockPanel DockPanel.Dock="Top" Margin="16,10,8,8">
                 <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE72C;" Click="Refresh_Click"
                         ToolTip="Look for people on the network again" AutomationProperties.Name="Refresh" />
-                <TextBlock x:Name="PeopleHeader" Text="People" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE8F2;" Click="Several_Click"
+                        ToolTip="Send to several people" AutomationProperties.Name="Send to several" />
+                <TextBlock x:Name="ListTitle" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="PeopleHeader" FontSize="12" Opacity="0.7" VerticalAlignment="Center" Margin="10,4,0,0" />
             </DockPanel>
-            <ComboBox x:Name="StatusBox" DockPanel.Dock="Top" Margin="0,0,0,8" AutomationProperties.Name="Your status"
-                      SelectionChanged="Status_SelectionChanged" ToolTip="Choose an away message. It is sent as an automatic reply." />
-            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid DockPanel.Dock="Top" Margin="12,0,12,8">
                 <TextBox x:Name="FindBox" AutomationProperties.Name="Find people" Padding="34,6,8,6" TextChanged="Find_TextChanged" PreviewKeyDown="Find_PreviewKeyDown"
-                         ToolTip="Search by name, PC or group (Ctrl+F). Enter opens the first one." />
-                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Opacity="0.7" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-                <TextBlock x:Name="FindHint" Text="Search people" Opacity="0.7" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                         Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" ToolTip="Search by name, PC or group (Ctrl+F). Enter opens the first one." />
+                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Style="{StaticResource Hint}" Margin="12,0" />
+                <TextBlock x:Name="FindHint" Text="Search people" Style="{StaticResource Hint}" Margin="36,0,0,0" />
             </Grid>
-            <TextBlock x:Name="NobodyFound" DockPanel.Dock="Top" Text="Nobody found." Opacity="0.7" Margin="8,0,0,8" Visibility="Collapsed" />
-            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="UpdateBar_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="Collapsed"
+            <TextBlock x:Name="NobodyFound" DockPanel.Dock="Top" Text="Nobody found." Opacity="0.7" Margin="16,0,0,8" Visibility="Collapsed" />
+            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="UpdateBar_Click" HorizontalAlignment="Stretch" Margin="12,8" Visibility="Collapsed"
                     Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-            <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended"
+            <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended" BorderThickness="0" Padding="0"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      SelectionChanged="People_SelectionChanged">
+                <ListBox.Resources>
+                    <Thickness x:Key="ListBoxItemMargin">0</Thickness>
+                    <Thickness x:Key="ListBoxItemPadding">16,6,14,6</Thickness>
+                </ListBox.Resources>
                 <ListBox.GroupStyle>
                     <GroupStyle>
                         <GroupStyle.ContainerStyle>
@@ -92,14 +99,14 @@
                                         <ControlTemplate TargetType="GroupItem">
                                             <Expander IsExpanded="True"><Expander.Template><ControlTemplate TargetType="Expander"><StackPanel>
                                                 <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE716;" Click="Group_Click" Width="32" Height="28" FontSize="14"
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE716;" Click="Group_Click" Width="32" Height="28" FontSize="14" Margin="0,0,8,0"
                                                         ToolTip="Message everyone in this group" AutomationProperties.Name="{Binding Name, Mode=OneWay, StringFormat=Message everyone in {0}}" />
                                                 <ToggleButton x:Name="HeaderSite" ToolTip="Show or hide this group"
                                                               IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                                               AutomationProperties.Name="{Binding Name, Mode=OneWay}">
                                                     <ToggleButton.Template>
                                                         <ControlTemplate TargetType="ToggleButton">
-                                                            <Border Background="Transparent" Padding="8,8,8,4">
+                                                            <Border Background="Transparent" Padding="16,8,8,4">
                                                                 <DockPanel>
                                                                     <TextBlock x:Name="Arrow" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                                                                FontSize="10" Width="18" VerticalAlignment="Center" />
@@ -128,16 +135,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Margin="0,4">
-                            <Grid Width="40" Height="40" Margin="0,0,10,0">
-                                <Ellipse Fill="{Binding Color, Mode=OneWay}" />
-                                <TextBlock Text="{Binding Initial, Mode=OneWay}" Foreground="White" FontSize="16" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Ellipse><Ellipse.Fill><ImageBrush ImageSource="{Binding Picture, Mode=OneWay}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
-                                <Ellipse Width="12" Height="12" Fill="{Binding StatusColor, Mode=OneWay}" Stroke="White" StrokeThickness="2"
-                                         ToolTip="{Binding StatusText, Mode=OneWay}"
-                                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                         Visibility="{Binding Online, Mode=OneWay, Converter={StaticResource Show}}" />
-                            </Grid>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Face}" Focusable="False" Margin="0,0,12,0" />
                             <StackPanel VerticalAlignment="Center">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding LastTime, Mode=OneWay}" FontSize="12" Opacity="0.7"
@@ -145,9 +143,9 @@
                                     <TextBlock l:Emoji.Text="{Binding ListName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <DockPanel>
-                                    <Border DockPanel.Dock="Right" Background="#107C41" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0"
+                                    <Border DockPanel.Dock="Right" Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0"
                                             Visibility="{Binding HasUnread, Mode=OneWay, Converter={StaticResource Show}}">
-                                        <TextBlock Text="{Binding Unread, Mode=OneWay}" Foreground="White" FontSize="11" FontWeight="Bold"
+                                        <TextBlock Text="{Binding Unread, Mode=OneWay}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" FontSize="11" FontWeight="Bold"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <TextBlock l:Emoji.Text="{Binding Preview, Mode=OneWay}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
@@ -158,28 +156,33 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Background="{DynamicResource Paper}" />
 
         <TextBlock x:Name="EmptyHint" Grid.Column="2" Text="Select a person to start a conversation.&#x0a;Hold Ctrl or Shift to select several and write to all of them."
                    TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
 
         <DockPanel x:Name="ChatPane" Grid.Column="2" Visibility="Collapsed" Background="Transparent" AllowDrop="True"
                    PreviewDragOver="Chat_DragOver" PreviewDrop="Chat_Drop">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE81C;" Click="PersonHistory_Click" VerticalAlignment="Top"
-                        Visibility="{Binding IsOne, Converter={StaticResource Show}}"
-                        ToolTip="All messages with this person" AutomationProperties.Name="History with this person" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="LeaveSeveral_Click" VerticalAlignment="Top"
-                        Visibility="{Binding IsSeveral, Converter={StaticResource Show}}"
-                        ToolTip="Back to one person" AutomationProperties.Name="Back to one person" />
-                <Ellipse Width="40" Height="40" Margin="0,0,10,0" VerticalAlignment="Top" Visibility="{Binding HasPicture, Converter={StaticResource Show}}">
-                    <Ellipse.Fill><ImageBrush ImageSource="{Binding Picture}" Stretch="UniformToFill" /></Ellipse.Fill>
-                </Ellipse>
-                <StackPanel>
-                    <TextBlock l:Emoji.Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Info}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10,12,10">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE721;" Click="PersonHistory_Click"
+                            Visibility="{Binding IsOne, Converter={StaticResource Show}}"
+                            ToolTip="Search all messages with this person" AutomationProperties.Name="History with this person" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="LeaveSeveral_Click"
+                            Visibility="{Binding IsSeveral, Converter={StaticResource Show}}"
+                            ToolTip="Back to one person" AutomationProperties.Name="Back to one person" />
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Face}" Focusable="False" Margin="0,0,12,0"
+                                    Visibility="{Binding IsOne, Converter={StaticResource Show}}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock l:Emoji.Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Info}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,10">
+            <DockPanel>
                 <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,2,2,2" BorderBrush="{DynamicResource Read}" BorderThickness="3,0,0,0" CornerRadius="3"
                         Background="#18808080" Visibility="{Binding HasReply, Mode=OneWay, Converter={StaticResource Show}}">
                     <DockPanel>
@@ -196,6 +199,9 @@
                                     <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="64" MaxWidth="120" StretchDirection="DownOnly" Margin="0,0,8,4"
                                            Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}" />
                                     <TextBlock Text="{Binding Label, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource Icon}" Content="&#xE70F;" Click="Mark_Click" Margin="4,0,0,0"
+                                            Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}"
+                                            ToolTip="Draw on the picture" AutomationProperties.Name="Mark the picture" />
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -204,34 +210,43 @@
                                FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
                     <Button Content="Re_move attachments" Click="ClearAttached_Click" Margin="0,4,0,0" />
                 </StackPanel>
-                <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0" LastChildFill="False">
-                    <Button Style="{StaticResource Icon}" Content="&#xE76E;" Click="Emoji_Click"
-                            ToolTip="Emoji (Windows key + .)" AutomationProperties.Name="Emoji" />
-                    <Button Style="{StaticResource Icon}" Content="&#xE723;" Click="AttachFiles_Click"
-                            ToolTip="Attach files. You can also drop them on the conversation." AutomationProperties.Name="Attach files" />
-                    <Button Style="{StaticResource Icon}" Content="&#xE8B7;" Click="AttachFolder_Click"
-                            ToolTip="Attach a folder" AutomationProperties.Name="Attach a folder" />
-                    <Button Style="{StaticResource Icon}" Content="&#xE7A8;" Click="Capture_Click" AutomationProperties.Name="Capture"
-                            ToolTip="Capture part of the screen. You can also paste copied pictures with Ctrl+V." />
-                    <ToggleButton x:Name="SealBox" Style="{StaticResource Icon}" Content="&#xE72E;" AutomationProperties.Name="Sealed"
-                                  ToolTip="Sealed: they click to open the message, and you see when they did" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE724;" Click="Send_Click" Width="48"
-                            Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
-                            ToolTip="Send (Enter)" AutomationProperties.Name="Send" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE716;" Click="Several_Click" Margin="0,0,8,0"
-                            ToolTip="Send to several people" AutomationProperties.Name="Send to several" />
-                </DockPanel>
-                <TextBox x:Name="Input" AutomationProperties.Name="Message" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120"
-                         VerticalScrollBarVisibility="Auto" PreviewKeyDown="Input_PreviewKeyDown"
-                         ToolTip="Enter to send, Shift+Enter for a new line" />
+                <Button DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE723;" Click="AttachFiles_Click" VerticalAlignment="Bottom" Height="40"
+                        ToolTip="Attach files or a folder. You can also drop them on the conversation." AutomationProperties.Name="Attach files or a folder" />
+                <Button DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE7A8;" Click="Capture_Click" VerticalAlignment="Bottom" Height="40"
+                        ToolTip="Capture part of the screen and mark it. You can also paste copied pictures with Ctrl+V." AutomationProperties.Name="Capture" />
+                <Button DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE76E;" Click="Emoji_Click" VerticalAlignment="Bottom" Height="40"
+                        ToolTip="Emoji (Windows key + .)" AutomationProperties.Name="Emoji" />
+                <ToggleButton x:Name="SealBox" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE72E;" VerticalAlignment="Bottom" Height="40"
+                              ToolTip="Sealed: they click to open the message, and you see when they did" AutomationProperties.Name="Sealed" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE724;" Click="Send_Click" Width="44" Height="40" VerticalAlignment="Bottom"
+                        Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                        ToolTip="Send (Enter)" AutomationProperties.Name="Send" />
+                <Grid Margin="8,0">
+                    <TextBox x:Name="Input" AutomationProperties.Name="Message" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="120" Padding="12,9,8,8"
+                             BorderBrush="{DynamicResource Line}" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Input_PreviewKeyDown"
+                             ToolTip="Enter to send, Shift+Enter for a new line" />
+                    <TextBlock Text="Type a message" Margin="14,0,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=Input}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </DockPanel>
-            <Border Background="{DynamicResource Paper}" CornerRadius="8">
+            </Border>
+            <Border>
                 <!-- Only the messages in sight are drawn. All of a long chat would take over a second. -->
                 <ItemsControl x:Name="LinesList" ItemsSource="{Binding Lines}" AutomationProperties.Name="Conversation" Focusable="False"
                               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
                     <ItemsControl.Template>
                         <ControlTemplate TargetType="ItemsControl">
-                            <ScrollViewer x:Name="Scroller" CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="4,8,12,8">
+                            <ScrollViewer x:Name="Scroller" CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="12,10,20,10">
                                 <ItemsPresenter />
                             </ScrollViewer>
                         </ControlTemplate>

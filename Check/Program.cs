@@ -287,6 +287,25 @@ using (var raw = new UdpClient(any))
     Check("emoji are drawn in colour", Colour("😀") && Colour("👨‍👩‍👧") && Colour("❤️"));
 }
 
+// --- Marks on pictures
+{
+    var white = System.Windows.Media.Imaging.BitmapSource.Create(200, 100, 120, 120, System.Windows.Media.PixelFormats.Bgr24, null, Enumerable.Repeat((byte)255, 200 * 100 * 3).ToArray(), 600);
+    Func<int, int, bool> Drawn(MarkTool tool, string note = "", params System.Windows.Point[] points)
+    {
+        var marked = Marks.On(white, [new(tool, System.Windows.Media.Colors.Red, [.. points], note)]);
+        return (x, y) => { var p = new byte[4]; marked.CopyPixels(new(x, y, 1, 1), p, 4, 0); return p[2] > 200 && p[1] < 60; };
+    }
+    var box = Drawn(MarkTool.Box, "", new(120, 70), new(20, 10));
+    Check("a box is drawn where it was put", box(70, 10) && box(20, 40) && box(120, 40) && !box(70, 40) && !box(70, 4));
+    var pen = Drawn(MarkTool.Pen, "", new(10, 10), new(100, 10), new(100, 90));
+    var line = Drawn(MarkTool.Line, "", new(10, 10), new(100, 90));
+    Check("a pen follows the mouse, a line is straight", pen(50, 10) && pen(100, 50) && !pen(55, 50) && line(55, 50) && !line(100, 50));
+    var arrow = Drawn(MarkTool.Arrow, "", new(20, 50), new(150, 50));
+    Check("an arrow points at its start", arrow(32, 54) && arrow(100, 50) && !arrow(100, 54) && !arrow(145, 54));
+    var noted = Drawn(MarkTool.Arrow, "Look here, a long note that has to stay inside of the picture", new(20, 80), new(195, 10));
+    Check("a note at the edge stays in the picture", Enumerable.Range(0, 40).Any(y => noted(198, y) || noted(197, y) || noted(196, y)));
+}
+
 // --- Links
 {
     string Found(string text) => string.Join(" ", Links.Split(text).Where(p => p.Link is not null).Select(p => p.Link!.OriginalString));

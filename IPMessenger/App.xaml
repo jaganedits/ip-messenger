@@ -112,5 +112,74 @@
                 </TextBlock>
             </DockPanel>
         </DataTemplate>
+
+        <!-- Icon buttons: the Content is a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
+        <Style x:Key="Icon" TargetType="ButtonBase">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Over" Property="Background" Value="#28808080" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Over" Property="Background" Value="#48808080" />
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The bar on the left: what is shown now is blue. -->
+        <Style x:Key="Rail" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Style.Triggers>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A person's picture or first letter, and if they are there. The DataContext is a Conversation. -->
+        <DataTemplate x:Key="Face">
+            <Grid Width="40" Height="40">
+                <Ellipse Fill="{Binding Color, Mode=OneWay}" />
+                <TextBlock Text="{Binding Initial, Mode=OneWay}" Foreground="White" FontSize="16" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Ellipse><Ellipse.Fill><ImageBrush ImageSource="{Binding Picture, Mode=OneWay}" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
+                <Ellipse Width="12" Height="12" Fill="{Binding StatusColor, Mode=OneWay}" Stroke="White" StrokeThickness="2"
+                         ToolTip="{Binding StatusText, Mode=OneWay}"
+                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                         Visibility="{Binding Online, Mode=OneWay, Converter={StaticResource Show}}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- What a box is for, shown in it while it is empty. -->
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
     </Application.Resources>
 </Application>

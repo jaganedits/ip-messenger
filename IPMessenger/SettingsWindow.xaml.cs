@@ -45,6 +45,7 @@ public partial class SettingsWindow : Window
         MinutesBox.Text = (settings.AwayAfterMinutes > 0 ? settings.AwayAfterMinutes : 10).ToString();
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
         UpdatesBox.IsChecked = settings.CheckUpdates;
+        VersionNote.Text = $"Version {Updates.Current}";
         ShowUpdate();
         ContentRendered += (_, _) => { if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
         Closed += (_, _) => closed.Cancel();

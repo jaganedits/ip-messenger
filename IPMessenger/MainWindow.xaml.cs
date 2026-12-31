@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     readonly Settings settings;
     readonly string pictures;
     readonly Dictionary<Conversation, PopUpWindow> popUps = [];
+    readonly Conversation me = Conversation.ForSeveral(); // only for our own face
     readonly DispatcherTimer idleTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     readonly Forms.ToolStripMenuItem awayItem = new("Away");
     readonly Forms.NotifyIcon tray;
@@ -216,7 +217,27 @@ public partial class MainWindow : Window
         if (StatusBox.SelectedIndex < 0) return; // the list is being replaced
         awayByItself = false; // chosen by hand, unless AwayWhenIdle says otherwise
         awayItem.Checked = IsAway;
+        ShowMe();
+    }
+
+    /// <summary>Tells the others who we are, and shows our own face at the bottom left.</summary>
+    void ShowMe()
+    {
         client.SetProfile(settings.Name, settings.Group, IsAway ? (string)StatusBox.SelectedItem : null);
+        me.Picture = Pictures.Face(settings.Picture);
+        me.SetPeer(me.Peer with { Nick = settings.Name, Away = IsAway }, online: true);
+        StatusBox.DataContext = me;
+    }
+
+    /// <summary>All chats, or people under their groups.</summary>
+    void View_Checked(object sender, RoutedEventArgs e)
+    {
+        if (settings.ByGroup == (sender == GroupsView)) return; // set by ArrangePeople
+        settings.ByGroup = sender == GroupsView;
+        try { settings.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // it works now, only not after the next start
+        ArrangePeople();
+        if (Current is { } c) PeopleList.ScrollIntoView(c);
     }
 
     void OnLock(bool now)
@@ -238,6 +259,8 @@ public partial class MainWindow : Window
     {
         Conversation.ShowAddress = settings.ShowAddress;
         Conversation.OwnGroup = settings.Group;
+        (ChatsView.IsChecked, GroupsView.IsChecked) = (!settings.ByGroup, settings.ByGroup);
+        ListTitle.Text = settings.ByGroup ? "Groups" : "Chats";
         using (peopleView.DeferRefresh())
         {
             peopleView.GroupDescriptions.Clear();
@@ -306,7 +329,7 @@ public partial class MainWindow : Window
         SealBox.IsChecked = settings.Seal;
         client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
         if (client.Extra.Length > 0) client.Announce();
-        client.SetProfile(settings.Name, settings.Group, IsAway ? (string)StatusBox.SelectedItem : null);
+        ShowMe();
         if (!window.Restart) return;
         if ((Input.Text.Trim() != "" || people.Append(several).Any(c => c.Attached.Count > 0))
             && MessageBox.Show(this, "You wrote something that is not sent yet. It is lost if the app closes now.\n\nUpdate anyway?", Title,
@@ -414,7 +437,7 @@ public partial class MainWindow : Window
     {
         c.SetPeer(p, online);
         if (Current == several) { listIsStale = true; several.Choose(Chosen); }
-        PeopleHeader.Text = $"People ({people.Count(x => x.Online)})";
+        PeopleHeader.Text = $"{people.Count(x => x.Online)} online";
     }
 
     /// <summary>Shows the window again, from the tray or behind other windows.</summary>
@@ -599,7 +622,9 @@ public partial class MainWindow : Window
         BringBack();
         if (Desktop.CopyCount() == copies) return; // cancelled
         if (c != Current && c != several) Select(c);
+        var had = c.Attached.Count;
         if (!PastePicture(c)) MessageBox.Show(this, "The picture could not be picked up. Try pasting it with Ctrl+V.", Title);
+        else if (c.Attached.Count > had) Mark(c, c.Attached[^1], captured: true);
         Input.Focus();
     }
 
@@ -719,8 +744,8 @@ public partial class MainWindow : Window
             listIsStale = false;
             Dispatcher.BeginInvoke(peopleView.Refresh);
         }
-        // Like the text in the box, attachments come along to and from a message to several.
-        if (before is not null && Current is { } now && now != before && (many || before.IsSeveral))
+        // Like the text in the box, attachments come along when the receiver changes.
+        if (before is not null && Current is { } now && now != before)
         {
             var files = before.Attached.ToList();
             before.Attached.Clear();
@@ -985,14 +1010,48 @@ public partial class MainWindow : Window
 
     void AttachFiles_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Multiselect = true, Title = "Attach files" };
-        if (dialog.ShowDialog(this) == true) Attach(dialog.FileNames);
+        // Windows has no window for both. This one gives the name back as it is, so it can stand for the folder that is open.
+        const string Whole = "This whole folder";
+        var dialog = new OpenFileDialog
+        {
+            Multiselect = true, CheckFileExists = false, ValidateNames = false, FileName = Whole,
+            Title = "Choose files, or open a folder and click Open to attach all of it"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        if (Path.GetFileName(dialog.FileName) != Whole) { Attach(dialog.FileNames); return; }
+        var folder = Path.GetDirectoryName(dialog.FileName)!;
+        // Open is quickly clicked by mistake, and the window starts in the folder used last.
+        if (MessageBox.Show(this, $"Attach this whole folder with everything in it?\n\n{folder}", Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            Attach([folder]);
     }
 
-    void AttachFolder_Click(object sender, RoutedEventArgs e)
+    void Mark_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Attach a folder" };
-        if (dialog.ShowDialog(this) == true) Attach(dialog.FolderNames);
+        if (Current is { } c && (sender as FrameworkElement)?.DataContext is FileItem f) Mark(c, f);
+        Input.Focus();
+    }
+
+    /// <summary>Lets the user draw on an attached picture, which is our own copy.</summary>
+    /// <param name="captured">It was taken just now, so Cancel drops it, as in the original.</param>
+    void Mark(Conversation c, FileItem f, bool captured = false)
+    {
+        try
+        {
+            BitmapSource picture;
+            using (var file = File.OpenRead(f.Path)) picture = BitmapDecoder.Create(file, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            var window = new MarkWindow(picture, captured) { Owner = this };
+            var done = window.ShowDialog() == true;
+            var at = c.Attached.IndexOf(f);
+            if (at < 0 || !(done ? window.Marked is not null : captured)) return;
+            if (done) c.Attached[at] = FileItem.Offer(c.NextFileId++, Pictures.Save(pictures, window.Marked!), picture: true);
+            else c.Attached.RemoveAt(at);
+            File.Delete(f.Path);
+            if (window.Again) Capture_Click(this, new());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or OutOfMemoryException)
+        {
+            MessageBox.Show(this, $"Could not mark the picture.\n\n{ex.Message}", Title);
+        }
     }
 
     void ClearAttached_Click(object sender, RoutedEventArgs e)

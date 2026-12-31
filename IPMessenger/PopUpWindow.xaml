@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:IPMessenger"
-        Width="380" SizeToContent="Height" ResizeMode="NoResize" Topmost="True" ShowActivated="False"
+        Background="{DynamicResource Page}" Width="380" SizeToContent="Height" ResizeMode="NoResize" Topmost="True" ShowActivated="False"
         WindowStartupLocation="Manual">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Show" />
@@ -29,7 +29,7 @@
         <TextBlock x:Name="Problem" Visibility="Collapsed" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"
                    AutomationProperties.LiveSetting="Assertive" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="ReplyButton" Content="_Reply" Click="Reply_Click" />
+            <Button x:Name="ReplyButton" Style="{DynamicResource AccentButtonStyle}" Click="Reply_Click"><AccessText Text="_Reply" /></Button>
             <Button Content="_Open chat" Click="Open_Click" Margin="8,0,0,0" />
             <Button Content="_Close" IsCancel="True" Click="Close_Click" Margin="8,0,0,0" />
         </StackPanel>

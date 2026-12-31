@@ -1,24 +1,81 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace IPMessenger;
 
-/// <summary>The colours of the chat, for light and dark mode. Used as DynamicResource, so they follow when Windows changes.</summary>
-public static class Look
+/// <summary>The app's own colours, for light and dark mode. Used as DynamicResource, so they follow when Windows changes.</summary>
+public static partial class Look
 {
+    // The names that Windows' theme gives to the colours of its buttons, boxes and lists, by the colour they get here.
+    static readonly (string Light, string Dark, string Names)[] Own =
+    [
+        // The blue of the logo
+        ("#0067C0", "#5AAAF2", """
+            AccentFillColorDefaultBrush AccentButtonBackground ToggleButtonBackgroundChecked ComboBoxItemPillFillBrush ComboBoxBorderBrushFocused
+            TextControlBorderBrushFocused TextControlElevationBorderFocusedBrush TextControlFocusedBorderBrush
+            CheckBoxCheckBackgroundFillChecked CheckBoxCheckBackgroundStrokeChecked CheckBoxCheckBackgroundFillIndeterminate CheckBoxCheckBackgroundStrokeIndeterminate
+            """),
+        ("#00529A", "#83C0F6", """
+            AccentFillColorSecondaryBrush AccentFillColorTertiaryBrush AccentButtonBackgroundPointerOver AccentButtonBackgroundPressed
+            AccentButtonBorderBrush AccentButtonBorderBrushPointerOver
+            CheckBoxCheckBackgroundFillCheckedPointerOver CheckBoxCheckBackgroundStrokeCheckedPointerOver
+            CheckBoxCheckBackgroundFillCheckedPressed CheckBoxCheckBackgroundStrokeCheckedPressed
+            """),
+        ("#0067C0", "#1F6FB5", "TextControlSelectionHighlightColor AccentFillColorSelectedTextBackgroundBrush"),
+        // Behind everything, and lists on it
+        ("#E8EEF4", "#1A2027", "Page WindowBackground"),
+        ("#FFFFFF", "#12171C", "ListBoxBackground"),
+        ("#F4F7FA", "#1A2027", "Bar"),
+        ("#D5DEE7", "#2A333D", "Line"),
+        ("#DBE9F7", "#233A50", "ListBoxItemSelectedBackgroundThemeBrush ListBoxItemSelectedBackgroundPointerOverThemeBrush ListBoxItemSelectedBackgroundPressedThemeBrush"),
+        ("#F0F4F8", "#1C232B", "ListBoxItemUnselectedBackgroundPointerOverThemeBrush"),
+        // Buttons and boxes
+        ("#FFFFFF", "#252D36", """
+            ButtonBackground ComboBoxBackground TextControlBackground TextControlBackgroundPointerOver TextControlBackgroundFocused
+            ComboBoxDropDownBackground ContextMenuBackground ToolTipBackgroundBrush TabViewItemHeaderBackgroundSelected
+            """),
+        ("#E6EDF4", "#2F3944", "ButtonBackgroundPointerOver ComboBoxBackgroundPointerOver ComboBoxItemBackgroundSelected"),
+        ("#D9E3EC", "#1D242C", "ButtonBackgroundPressed ComboBoxBackgroundPressed"),
+        ("#BFCBD7", "#3D4957", """
+            ButtonBorderBrush ButtonBorderBrushPointerOver ButtonBorderBrushPressed ComboBoxBorderBrush ComboBoxBorderBrushPointerOver ComboBoxBorderBrushPressed
+            TextControlElevationBorderBrush TextControlBorderBrush TextControlBorderBrushPointerOver
+            ComboBoxDropDownBorderBrush ContextMenuBorderBrush ToolTipBorderBrush TabViewBorderBrush TabViewSelectedItemBorderBrush
+            """)
+    ];
+
     public static void Apply()
     {
         var all = Application.Current.Resources;
         var dark = Application.Current.TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush { Color.R: > 128 };
         void Set(string name, string inDark, string inLight) => all[name] = Paint(dark ? inDark : inLight);
-        Set("Mine", "#144D37", "#D3F8CF");
-        Set("Theirs", "#262929", "#FFFFFF");
+        Set("Mine", "#134A78", "#CFE5FA");
+        Set("Theirs", "#262D35", "#FFFFFF");
         Set("Link", "#8AC8FF", "#004E9C");
-        Set("Read", "#53BDEB", "#0A84D0");
-        all["Paper"] = Paper(Paint(dark ? "#161818" : "#E7ECEA"), Paint(dark ? "#12FFFFFF" : "#12000000"));
+        Set("Read", "#6CC0FF", "#0067C0");
+        all["Paper"] = Paper(Paint(dark ? "#0D1115" : "#E3EAF1"), Paint(dark ? "#12FFFFFF" : "#12000000"));
+        all["ControlCornerRadius"] = new CornerRadius(6); // more would turn check boxes into circles
+        foreach (var (inLight, inDark, names) in Own)
+            foreach (var name in names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                if (SystemParameters.HighContrast) all.Remove(name); // whoever needs these colours keeps them
+                else Set(name, inDark, inLight);
+        if (SystemParameters.HighContrast) all["Page"] = all["Bar"] = all["Line"] = SystemColors.WindowBrush;
+        foreach (Window w in Application.Current.Windows) PaintTitle(w);
     }
+
+    /// <summary>The title bar gets the colour of the window.</summary>
+    public static void PaintTitle(Window w)
+    {
+        var c = ((SolidColorBrush)Application.Current.Resources["Page"]).Color;
+        var color = SystemParameters.HighContrast ? -1 : c.R | c.G << 8 | c.B << 16; // -1: as Windows has it
+        if (new WindowInteropHelper(w).Handle is not 0 and var h) _ = DwmSetWindowAttribute(h, 35, color, 4); // Windows 10 has no such colour and leaves it
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 
     static SolidColorBrush Paint(string color)
     {
