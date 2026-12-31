@@ -230,6 +230,11 @@ using (var raw = new UdpClient(any))
     Check("a reply repeats a sealed text only once it is opened", new[] { false, true }.All(mine =>
         !ChatLine.Reply("Ravi", new(mine, "secret", []) { Sealed = true }, "ok").Contains("secret")
         && ChatLine.Reply("Ravi", new(mine, "secret", []) { Sealed = true, Opened = "x" }, "ok") == "> Ravi: secret\nok"));
+    Check("a sealed answer repeats our sealed text, but never one we have not opened",
+        ChatLine.Reply("Me", new(true, "secret", []) { Sealed = true }, "ok", seal: true) == "> Me: secret\nok"
+        && !ChatLine.Reply("Ravi", new(false, "secret", []) { Sealed = true }, "ok", seal: true).Contains("secret"));
+    FileItem Named(string name, bool folder = false) => new() { Id = 1, Name = name, IsFolder = folder, Incoming = true };
+    Check("a file icon has the letters of its kind", Named("a.b.Pdf").Kind == "PDF" && Named("README").Kind == "" && Named("x.verylong").Kind == "" && Named("v1.2", true).Kind == "" && Named(".").Kind == "");
     Check("no hint without a status", new ChatLine(false, "hi", []).Tip is null);
     Check("ticks: waiting one, arrived two, read blue",
         new ChatLine(true, "x", []) { Status = ChatLine.Waiting } is { Ticks: "✓", IsRead: false }

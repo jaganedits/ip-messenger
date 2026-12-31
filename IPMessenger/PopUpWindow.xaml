@@ -45,7 +45,7 @@
             <Button x:Name="ReplyButton" DockPanel.Dock="Right" Style="{StaticResource SendIcon}" Click="Reply_Click" Margin="8,0,0,0"
                     ToolTip="Send (Enter)" AutomationProperties.Name="Send" />
             <Grid>
-                <TextBox x:Name="ReplyBox" AutomationProperties.Name="Reply" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90" Padding="12,9,8,8"
+                <TextBox x:Name="ReplyBox" l:Emoji.InColour="True" AutomationProperties.Name="Reply" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90" Padding="12,9,8,8"
                          VerticalScrollBarVisibility="Auto" PreviewKeyDown="Reply_PreviewKeyDown" />
                 <TextBlock Text="Type a reply" Margin="14,0,0,0">
                     <TextBlock.Style>

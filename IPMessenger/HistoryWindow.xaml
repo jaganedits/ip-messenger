@@ -34,7 +34,7 @@
                 <!-- Looks like the chat in the main window. -->
                 <DataTemplate>
                     <StackPanel DataContext="{Binding Line}" Style="{StaticResource Row}">
-                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Day}" Focusable="False" />
+                        <l:OnDemand Part="{StaticResource Day}" When="{Binding StartsDay, Mode=OneWay}" />
                         <ContentControl>
                             <ContentControl.Style>
                                 <Style TargetType="ContentControl" BasedOn="{StaticResource Bubble}">
@@ -51,7 +51,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Who, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding HasWho, Mode=OneWay, Converter={StaticResource Show}}" />
-                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Quote}" Focusable="False" />
+                                <l:OnDemand Part="{StaticResource Quote}" When="{Binding HasQuote, Mode=OneWay}" />
                                 <TextBlock Text="Sealed message" Visibility="{Binding Hidden, Mode=OneWay, Converter={StaticResource Show}}" />
                                 <ItemsControl ItemsSource="{Binding ShownFiles, Mode=OneWay}" Focusable="False">
                                     <ItemsControl.ItemTemplate>

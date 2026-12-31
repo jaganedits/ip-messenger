@@ -8,7 +8,8 @@ using System.Text.Json;
 namespace IPMessenger;
 
 /// <summary>A newer version on GitHub. The checksum comes from there too.</summary>
-public record Release(Version Version, string Url, string Sha256);
+/// <param name="News">What is new in it. Null if that is not known.</param>
+public record Release(Version Version, string Url, string Sha256, string[]? News = null);
 
 /// <summary>
 /// Finds and installs new versions. The running file is never touched: the new one is saved next to it, started,
@@ -85,10 +86,18 @@ public static class Updates
             if (version <= current) return null;
             var file = r.GetProperty("assets").EnumerateArray().First(a => a.GetProperty("name").GetString() == "IPMessenger.exe");
             return file.GetProperty("digest").GetString() is ['s', 'h', 'a', '2', '5', '6', ':', .. var sum]
-                ? new(version, file.GetProperty("browser_download_url").GetString()!, sum)
+                ? new(version, file.GetProperty("browser_download_url").GetString()!, sum, NewsIn(r.TryGetProperty("body", out var text) ? text.GetString() : null))
                 : throw new IOException("The new version cannot be verified.");
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { throw new IOException("The answer from GitHub cannot be used.", e); }
+    }
+
+    /// <summary>The list under the first heading of the release, as plain text.</summary>
+    static string[]? NewsIn(string? text)
+    {
+        var lines = (text ?? "").ReplaceLineEndings("\n").Split('\n').SkipWhile(l => !l.StartsWith("## New")).Skip(1).TakeWhile(l => !l.StartsWith('#'))
+            .Where(l => l.StartsWith("- ")).Select(l => l[2..].Replace("**", "").Replace("`", "").Trim()).Take(8).ToArray();
+        return lines.Length == 0 ? null : lines;
     }
 
     /// <summary>How long a download may stand still.</summary>

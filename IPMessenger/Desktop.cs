@@ -14,6 +14,15 @@ static partial class Desktop
     [LibraryImport("shell32.dll")]
     private static partial int SHQueryUserNotificationState(out int state);
 
+    struct Flashing { public int Size; public nint Window; public int How, Times, Speed; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FlashWindowEx(in Flashing how);
+
+    /// <summary>Makes the taskbar button blink a few times. It stays coloured until the window is opened.</summary>
+    public static void Flash(nint window) => FlashWindowEx(new Flashing { Size = Marshal.SizeOf<Flashing>(), Window = window, How = 2, Times = 6 });
+
     /// <summary>The window the user is working in.</summary>
     [LibraryImport("user32.dll", EntryPoint = "GetForegroundWindow")]
     public static partial nint Foreground();

@@ -82,8 +82,7 @@
         </Style>
 
         <DataTemplate x:Key="Day">
-            <Border Background="{DynamicResource Theirs}" CornerRadius="12" Padding="12,3" Margin="0,16,0,15" HorizontalAlignment="Center"
-                    Visibility="{Binding StartsDay, Mode=OneWay, Converter={StaticResource Show}}">
+            <Border Background="{DynamicResource Theirs}" CornerRadius="12" Padding="12,3" Margin="0,16,0,15" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding Day, Mode=OneWay}" FontSize="12" LineHeight="18" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Sub}" />
             </Border>
         </DataTemplate>
@@ -140,8 +139,7 @@
 
         <!-- The message that this one answers. -->
         <DataTemplate x:Key="Quote">
-            <Border CornerRadius="8" Padding="12,6" Margin="0,0,78,8" HorizontalAlignment="Left" TextBlock.LineHeight="18"
-                    Visibility="{Binding HasQuote, Mode=OneWay, Converter={StaticResource Show}}">
+            <Border CornerRadius="8" Margin="0,0,78,8" HorizontalAlignment="Left" TextBlock.LineHeight="18">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource Line}" />
@@ -152,11 +150,14 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <StackPanel>
+                <DockPanel>
+                <Border DockPanel.Dock="Left" Width="4" CornerRadius="8,0,0,8" Background="{DynamicResource Read}" />
+                <StackPanel Margin="10,6,12,6">
                     <TextBlock l:Emoji.Text="{Binding QuoteWho, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Read}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding HasQuoteWho, Mode=OneWay, Converter={StaticResource Show}}" />
                     <TextBlock l:Emoji.Text="{Binding QuoteText, Mode=OneWay}" FontSize="13" Style="{StaticResource Meta}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" />
                 </StackPanel>
+                </DockPanel>
             </Border>
         </DataTemplate>
 
@@ -221,6 +222,28 @@
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                 </Canvas>
             </Viewbox>
+        </DataTemplate>
+
+        <!-- A file: a page in the colour of its kind, with the letters after the dot. The DataContext is a FileItem. -->
+        <DataTemplate x:Key="FileIcon">
+            <Grid Width="36" Height="44">
+                <Path Fill="{Binding KindColor, Mode=OneTime}" x:Name="Sheet" Data="M4,0 H24 L36,12 V40 A4,4 0 0 1 32,44 H4 A4,4 0 0 1 0,40 V4 A4,4 0 0 1 4,0 Z" />
+                <Path x:Name="Corner" Fill="#66FFFFFF" Data="M24,0 L36,12 H27 A3,3 0 0 1 24,9 Z" />
+                <Path x:Name="Text" Stroke="#CCFFFFFF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M9,21 H27 M9,27 H27 M9,33 H20" Visibility="Collapsed" />
+                <Viewbox MaxWidth="30" Height="13" VerticalAlignment="Bottom" Margin="2,0,2,9" StretchDirection="DownOnly">
+                    <TextBlock Text="{Binding Kind, Mode=OneTime}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind, Mode=OneTime}" Value="">
+                    <Setter TargetName="Text" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsFolder, Mode=OneTime}" Value="True">
+                    <Setter TargetName="Sheet" Property="Data" Value="M4,6 H14 L18,11 H32 A4,4 0 0 1 36,15 V35 A4,4 0 0 1 32,39 H4 A4,4 0 0 1 0,35 V10 A4,4 0 0 1 4,6 Z" />
+                    <Setter TargetName="Corner" Property="Data" Value="M0,17 H36 V19 H0 Z" />
+                    <Setter TargetName="Text" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- Icon buttons: the Content is one of the icons above, or a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
