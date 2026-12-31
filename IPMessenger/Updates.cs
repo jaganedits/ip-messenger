@@ -49,6 +49,10 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.2.1",
+            "Installing is one click: the first window has only the Install button.",
+            "The Network page of the settings is easier to understand. The addresses of other offices are under Advanced.",
+            "Uninstalling also works while the app is still starting."),
         new("2.2.0",
             "The app can install itself, with an icon in the Start menu and on the desktop. Windows lists it under Installed apps, where you can uninstall it.",
             "Settings save by themselves on every page.",

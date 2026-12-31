@@ -31,7 +31,8 @@ public partial class SettingsWindow : Window
         OpenedBox.IsChecked = settings.TellOpened;
         LockBox.IsChecked = settings.AwayWhenLocked;
         ExtraBox.Text = string.Join(Environment.NewLine, settings.ExtraAddresses);
-        PortNote.Text = $"This app uses port {settings.Port}, or {settings.Port + 1} together with the original (UDP and TCP). A firewall between the offices must let it through.";
+        AdvancedBox.IsExpanded = settings.ExtraAddresses.Length > 0;
+        PortNote.Text = $"For your IT person: a firewall between the offices must let port {settings.Port} through, UDP and TCP, and also {settings.Port + 1} for people who use the original too.";
         BesideBox.IsChecked = settings.Beside;
         KeepBox.IsChecked = settings.KeepHistory;
         AutoSaveBox.IsChecked = settings.AutoSave;
@@ -61,6 +62,7 @@ public partial class SettingsWindow : Window
         {
             if (Store() is not { } wrong) return;
             Tabs.SelectedItem = wrong.Tab;
+            if (wrong.Box == ExtraBox) AdvancedBox.IsExpanded = true;
             e.Cancel = !MessageWindow.Ask(this, $"{wrong.Why}\n\nClose without this change?", Title);
             if (e.Cancel) Dispatcher.BeginInvoke(() => wrong.Box.Focus()); // once the page is shown
         };

@@ -361,19 +361,20 @@
 
         <TabItem x:Name="NetworkTab" Header="Network" Tag="{StaticResource DrawGlobe}">
             <StackPanel>
+                <TextBlock Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,12" Text="Colleagues on your network are found by themselves. Most people change nothing here." />
                 <Border Style="{StaticResource Card}">
-                    <StackPanel Margin="16,12,16,14">
-                        <Label Content="Also look for people at these _addresses, one per line" Target="{Binding ElementName=ExtraBox}" Padding="0" Foreground="{DynamicResource Ink}" />
+                    <CheckBox x:Name="BesideBox" Content="I also use the _original IP Messenger on this PC"
+                              Tag="Switch this off if you use only this app. Then close the app with Exit and open it again." />
+                </Border>
+                <Expander x:Name="AdvancedBox" Header="A_dvanced" Margin="0,12,0,0">
+                    <StackPanel>
+                        <Label Content="Someone in another office or on another floor is _missing?" Target="{Binding ElementName=ExtraBox}" Padding="0" Foreground="{DynamicResource Ink}" />
                         <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
-                                   Text="People on your own network are found without this. For another office or floor, enter its broadcast address, for example 192.168.5.255, or the address of one PC." />
-                        <TextBox x:Name="ExtraBox" Style="{StaticResource Lines}" AutomationProperties.Name="Extra addresses, one per line" Height="110" />
+                                   Text="Ask your IT person for the address of that network, and write it here. One address per line, for example 192.168.5.255. If nobody is missing, leave it empty." />
+                        <TextBox x:Name="ExtraBox" Style="{StaticResource Lines}" AutomationProperties.Name="Addresses of other networks, one per line" Height="90" />
+                        <TextBlock x:Name="PortNote" Style="{StaticResource Note}" Margin="0,12,0,0" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="0,12">
-                    <CheckBox x:Name="BesideBox" Content="_Run together with the original IP Messenger"
-                              Tag="Then both can run, whichever starts first. Colleagues on the original see you twice, once for each app. This works after the next start." />
-                </Border>
-                <TextBlock x:Name="PortNote" Style="{StaticResource Note}" Margin="4,0" />
+                </Expander>
             </StackPanel>
         </TabItem>
 
