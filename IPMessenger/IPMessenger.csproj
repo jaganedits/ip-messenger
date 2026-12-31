@@ -1,13 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>2.0.0</Version> <!-- same as the release on GitHub, the app compares them -->
+    <Version>2.1.0</Version> <!-- same as the release on GitHub, the app compares them -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms> <!-- only for the tray icon, WPF has none -->
+    <!-- Code that is ready to run, so the app starts and reacts sooner. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+    <TieredPGO>false</TieredPGO>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType> <!-- keeps the debug file and folder path out of shared copies -->
   </PropertyGroup>

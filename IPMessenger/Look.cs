@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace IPMessenger;
 
@@ -68,10 +69,16 @@ public static partial class Look
         Apply();
     }
 
+    static (bool Dark, bool HighContrast)? applied;
+
     public static void Apply()
     {
         var all = Application.Current.Resources;
         var dark = Application.Current.TryFindResource("TextFillColorPrimaryBrush") is SolidColorBrush { Color.R: > 128 };
+        // Every colour is looked for in all windows, so only when they really change, and all at once.
+        if (!SystemParameters.HighContrast && applied == (dark, false)) return;
+        applied = (dark, SystemParameters.HighContrast);
+        all.BeginInit();
         void Set(string name, string inDark, string inLight) => all[name] = Paint(dark ? inDark : inLight);
         Set("Paper", "#15181C", "#FFFFFF"); // behind the messages
         Set("Ink", "#F1F4F7", "#1A1F25");
@@ -95,7 +102,29 @@ public static partial class Look
                 if (SystemParameters.HighContrast) all.Remove(name); // whoever needs these colours keeps them
                 else Set(name, inDark, inLight);
         if (SystemParameters.HighContrast) all["Page"] = all["Line"] = SystemColors.WindowBrush;
+        all.EndInit();
         foreach (Window w in Application.Current.Windows) PaintTitle(w);
+    }
+
+    /// <summary>The app's own icon, large enough for any place.</summary>
+    public static ImageSource Logo { get; } = BitmapDecoder.Create(new Uri("pack://application:,,,/IPMessenger;component/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
+        .Frames.MaxBy(f => f.PixelWidth)!;
+
+    /// <summary>A red spot with a number, for the taskbar button.</summary>
+    public static ImageSource Badge(int number)
+    {
+        var text = new FormattedText(number > 9 ? "9+" : $"{number}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new(new("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), number > 9 ? 10 : 12, Brushes.White, 1);
+        var image = new DrawingImage(new DrawingGroup
+        {
+            Children =
+            {
+                new GeometryDrawing(Paint("#D13438"), null, new EllipseGeometry(new Point(8, 8), 8, 8)),
+                new GeometryDrawing(Brushes.White, null, text.BuildGeometry(new(8 - text.Width / 2, 8 - text.Height / 2)))
+            }
+        });
+        image.Freeze();
+        return image;
     }
 
     /// <summary>The title bar gets the colour of the window.</summary>

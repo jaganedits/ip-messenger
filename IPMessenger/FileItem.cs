@@ -134,6 +134,21 @@ public class FileItem : INotifyPropertyChanged
 
     public string Label => Picture ? $"Picture ({Human(Size)})" : IsFolder ? $"{Name} (folder)" : $"{Name} ({Human(Size)})";
     public string Title => Picture ? "Picture" : Name;
+    /// <summary>What its icon says. Empty = a page without letters.</summary>
+    public string Kind => !IsFolder && System.IO.Path.GetExtension(Name) is { Length: > 1 and <= 5 } e ? e[1..].ToUpperInvariant() : "";
+    public string KindColor => IsFolder ? "#D99A1C" : Picture ? "#7E57C2" : Kind switch
+    {
+        "PDF" => "#D93A32",
+        "XLS" or "XLSX" or "XLSM" or "CSV" or "ODS" => "#1E7B45",
+        "DOC" or "DOCX" or "RTF" or "ODT" => "#2B5FB4",
+        "PPT" or "PPTX" or "PPS" or "PPSX" or "ODP" => "#C94A21",
+        "ZIP" or "RAR" or "7Z" or "GZ" or "TAR" => "#8A6A1B",
+        "JPG" or "JPEG" or "PNG" or "GIF" or "BMP" or "WEBP" or "HEIC" or "SVG" or "PSD" => "#7E57C2",
+        "MP4" or "MKV" or "AVI" or "MOV" or "WMV" or "WEBM" => "#B8336A",
+        "MP3" or "WAV" or "M4A" or "AAC" or "OGG" or "FLAC" or "WMA" => "#B85C00",
+        _ => "#5F6E7D"
+    };
+    public string ShortDetails => IsFolder ? "Folder" : Kind == "" || Picture ? Human(Size) : $"{Human(Size)} · {Kind}";
     /// <summary>What is shown below the title.</summary>
     public string Details => string.Join(" · ", new[] { IsFolder ? "Folder" : Human(Size), Status }.Where(s => s != ""));
     public string Action => (Incoming, State) switch

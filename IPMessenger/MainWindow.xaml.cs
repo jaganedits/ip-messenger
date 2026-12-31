@@ -37,7 +37,14 @@ public partial class MainWindow : Window
     /// <summary>Scrolls the chat. It is part of a template, because only then the list can leave out what is not in sight.</summary>
     ScrollViewer Scroller { get { LinesList.ApplyTemplate(); return (ScrollViewer)LinesList.Template.FindName("Scroller", LinesList); } }
 
+    // While there are unread messages, the icon near the clock blinks, as in the original.
+    readonly DispatcherTimer blinkTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    readonly System.Drawing.Icon quietIcon, newIcon;
+    bool fromTray; // it was hidden, and is on the taskbar only until the new messages are read
+    Version? toldAbout;
+
     Conversation? notified;
+    DateTime shownDay = DateTime.Today;
     bool restart, aboutUpdate, exiting, windowsClosing, toldAboutTray, historyFailed, awayByItself, locked;
 
     public MainWindow(LanClient client, History history, Settings settings)
@@ -79,9 +86,13 @@ public partial class MainWindow : Window
         menu.Items.Add(awayItem);
         menu.Items.Add("Settings", null, (_, _) => { BringBack(); OpenSettings(); });
         menu.Items.Add("Exit", null, (_, _) => { exiting = true; Close(); });
+        quietIcon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
+        newIcon = WithSpot(quietIcon);
+        blinkTimer.Tick += (_, _) => tray!.Icon = tray.Icon == newIcon ? quietIcon : newIcon;
+        TaskbarItemInfo = new();
         tray = new()
         {
-            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Icon = quietIcon,
             Text = Title,
             ContextMenuStrip = menu,
             Visible = true
@@ -140,13 +151,16 @@ public partial class MainWindow : Window
             if (restart && !e.Cancel) e.Cancel = !StartNew(); // it waits until this app has closed
             exiting = !e.Cancel;
         };
-        Closed += (_, _) => { tray.Dispose(); client.Dispose(); Application.Current.Shutdown(); }; // pop-ups may still be open
+        Closed += (_, _) => { blinkTimer.Stop(); tray.Dispose(); client.Dispose(); Application.Current.Shutdown(); }; // pop-ups may still be open
         updateTimer.Tick += (_, _) => LookForUpdate();
         updateTimer.Start();
         Activated += (_, _) =>
         {
+            fromTray = false;
             Seen();
-            foreach (var c in people) c.Refresh(); // the app can run for days, so "Today" may be over
+            if (shownDay == DateTime.Today) return;
+            shownDay = DateTime.Today; // the app can run for days, so "Today" may be over
+            foreach (var c in people) c.Refresh();
         };
     }
 
@@ -183,6 +197,7 @@ public partial class MainWindow : Window
     {
         if (c.LastNo != 0) (c.OwesRead, c.LastNo) = (c.LastNo, 0);
         c.MarkRead();
+        ShowUnread();
         Settle();
         TellRead(c);
     }
@@ -315,16 +330,19 @@ public partial class MainWindow : Window
 
     void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
-    void UpdateBar_Click(object sender, RoutedEventArgs e) => OpenSettings(update: true);
+    void Update_Click(object sender, RoutedEventArgs e) => OpenSettings(update: true);
+    void UpdateNews_Click(object sender, RoutedEventArgs e) => OpenSettings(about: true);
+    void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBar.Visibility = Visibility.Collapsed; // the spot on the settings stays
 
     /// <param name="update">Install the new version at once. The settings show how far it is.</param>
-    void OpenSettings(bool update = false)
+    /// <param name="about">Show the page that tells what is new.</param>
+    void OpenSettings(bool update = false, bool about = false)
     {
         if (OwnedWindows.Cast<Window>().FirstOrDefault(w => w is not HistoryWindow) is { } open) { open.Activate(); return; }
         // "accounts" and "Accounts" are one group: show it as most people write it.
         var groups = people.Where(c => c.HasGroup).GroupBy(c => c.GroupKey).OrderBy(g => g.Key)
             .Select(g => g.GroupBy(c => c.GroupName).MaxBy(n => n.Count())!.Key);
-        var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this, UpdateNow = update };
+        var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this, UpdateNow = update, ShowAbout = update || about };
         if (window.ShowDialog() != true) return;
         client.Picture = settings.Picture;
         Look.Use(settings.Theme);
@@ -363,10 +381,11 @@ public partial class MainWindow : Window
         try
         {
             if (await Updates.FindAsync() is not { } r) return;
-            var text = $"Update to version {r.Version}";
-            if (text.Equals(UpdateBar.Content)) return; // told already, and the button is still there
-            UpdateBar.Content = text;
-            UpdateBar.Visibility = Visibility.Visible;
+            if (toldAbout == r.Version) return;
+            toldAbout = r.Version;
+            UpdateText.Text = $"Version {r.Version} is here";
+            UpdateFrom.Text = $"You have {Updates.Current}";
+            UpdateBar.Visibility = UpdateSpot.Visibility = Visibility.Visible;
             Notify(null, $"Version {r.Version} is available", "Click here to update.");
             aboutUpdate = true;
         }
@@ -464,15 +483,58 @@ public partial class MainWindow : Window
     /// <summary>Shows the window again, from the tray or behind other windows.</summary>
     public void BringBack()
     {
-        ShowActivated = true; // see NotifyQuietly. Without it, a maximized window cannot be shown.
+        fromTray = false;
+        ShowActivated = true; // see Signal. Without it, a maximized window cannot be shown.
         Show();
         if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
         Activate();
     }
 
+    static System.Drawing.Icon WithSpot(System.Drawing.Icon icon)
+    {
+        using var picture = icon.ToBitmap();
+        using (var g = System.Drawing.Graphics.FromImage(picture))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var size = picture.Width * 0.6f;
+            using var red = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xE8, 0x11, 0x23));
+            g.FillEllipse(red, picture.Width - size, picture.Height - size, size, size);
+        }
+        return System.Drawing.Icon.FromHandle(picture.GetHicon()); // made once, and kept as long as the app runs
+    }
+
+    /// <summary>The number of unread messages, on the taskbar button and near the clock.</summary>
+    void ShowUnread()
+    {
+        var n = people.Sum(c => c.Unread);
+        TaskbarItemInfo.Overlay = n == 0 ? null : Look.Badge(n);
+        tray.Text = n == 0 ? Title : $"{Title}: {n} new";
+        if (blinkTimer.IsEnabled == n > 0) return;
+        blinkTimer.IsEnabled = n > 0;
+        tray.Icon = n > 0 ? newIcon : quietIcon;
+        if (n > 0 || !fromTray || WindowState != WindowState.Minimized) return;
+        fromTray = false;
+        Hide(); // read in the pop-up: back to where it was
+    }
+
+    /// <summary>Makes the taskbar button blink. It is brought back first if the window is closed.</summary>
+    void Signal()
+    {
+        if (!IsVisible)
+        {
+            // Notifications vanish after a few seconds. The taskbar button stays until the message is seen.
+            fromTray = true;
+            ShowActivated = false;
+            WindowState = WindowState.Minimized;
+            Show();
+        }
+        Desktop.Flash(new WindowInteropHelper(this).Handle);
+    }
+
     void Notify(Conversation? about, string title, string text)
     {
         (notified, aboutUpdate) = (about, false);
+        if (IsVisible && !IsActive) Desktop.Flash(new WindowInteropHelper(this).Handle);
         tray.ShowBalloonTip(5000, Short(title, 60), Short(text, 200), Forms.ToolTipIcon.None); // Windows allows 63 and 255
         static string Short(string s, int max) => s.Length <= max ? s : s[..max] + "…";
     }
@@ -565,10 +627,11 @@ public partial class MainWindow : Window
         FetchPictures(c, line);
         SaveFiles(c, line);
         if (!m.Sealed) c.LastNo = m.No;
-        if (c != Current || !IsActive) c.AddUnread();
+        if (c != Current || !IsActive) { c.AddUnread(); ShowUnread(); }
         else ReadAll(c);
         if (c == Current) Scroller.ScrollToEnd();
         if (IsActive && c == Current) return;
+        if (!IsActive) Signal();
         if (!IsActive && settings.PopUp && !settings.HideText && !IsAway && !Desktop.Presenting) PopUp(c, line);
         else NotifyQuietly(c, line);
     }
@@ -709,7 +772,7 @@ public partial class MainWindow : Window
         c.Add(line);
         Save(c, line, mine: false);
         if (c == Current) Scroller.ScrollToEnd();
-        if (c != Current || !IsActive) c.AddUnread();
+        if (c != Current || !IsActive) { c.AddUnread(); ShowUnread(); }
     }
 
     void PopUp(Conversation c, ChatLine line)
@@ -726,17 +789,10 @@ public partial class MainWindow : Window
         if (settings.Sound) Desktop.Play(settings.SoundFile);
     }
 
-    void NotifyQuietly(Conversation c, ChatLine line)
-    {
-        if (!IsVisible)
-        {
-            // Notifications vanish after a few seconds. The taskbar button stays until the message is seen.
-            ShowActivated = false;
-            WindowState = WindowState.Minimized;
-            Show();
-        }
-        Notify(c, $"New message from {c.Name}", settings.HideText ? "Click here to read it." : line.Summary);
-    }
+    void Line_MouseEnter(object sender, MouseEventArgs e) => ((sender as FrameworkElement)?.DataContext as ChatLine)?.LetSelect();
+    void Line_FocusChanged(object sender, DependencyPropertyChangedEventArgs e) => ((sender as FrameworkElement)?.DataContext as ChatLine)?.LetSelect();
+
+    void NotifyQuietly(Conversation c, ChatLine line) => Notify(c, $"New message from {c.Name}", settings.HideText ? "Click here to read it." : line.Summary);
 
     void People_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -870,7 +926,7 @@ public partial class MainWindow : Window
             else if (to.Count > 0) await SendToAsync(c, to, text, files, SealBox.IsChecked == true);
             return;
         }
-        if (c.ReplyTo is { } line) text = ChatLine.Reply(line.Mine ? settings.Name : c.Name, line, text);
+        if (c.ReplyTo is { } line) text = ChatLine.Reply(line.Mine ? settings.Name : c.Name, line, text, SealBox.IsChecked == true);
         if (Problem(c, text, files) is { } problem)
         {
             MessageWindow.Show(this, problem, Title);
@@ -1108,12 +1164,9 @@ public partial class MainWindow : Window
         }
     }
 
-    void ClearAttached_Click(object sender, RoutedEventArgs e)
+    void Detach_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } c) return;
-        FileItem[] unused = [.. c.Attached.Where(f => f.Picture)]; // our own copies
-        c.Attached.Clear();
-        foreach (var f in unused)
+        if (Current is { } c && (sender as FrameworkElement)?.DataContext is FileItem f && c.Attached.Remove(f) && f.Picture) // our own copy
             try { File.Delete(f.Path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -1196,7 +1249,8 @@ public class Conversation : INotifyPropertyChanged
     /// <summary>The message that the next one answers.</summary>
     public ChatLine? ReplyTo { get; set { field = value; Changed(); } }
     public bool HasReply => ReplyTo is not null;
-    public string ReplyText => ReplyTo is not { } l ? "" : $"{(l.Mine ? "You" : Name)}: {l.Summary.ReplaceLineEndings(" ")}";
+    public string ReplyWho => ReplyTo is { Mine: true } ? "You" : Name;
+    public string ReplyText => ReplyTo?.Summary.ReplaceLineEndings(" ") ?? "";
     // Only real changes are announced. Each one can move the person in the list, which selects them again, and so on without end.
     /// <summary>This chat is open now.</summary>
     public bool Opened { get; set { if (field == value) return; field = value; Changed(); } }
@@ -1326,16 +1380,21 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
         return quoted.Count == 0 || body.Trim() == "" ? ("", text) : (string.Join("\n", quoted.Select(l => l[1..].TrimStart())), body);
     }
 
-    public static string Reply(string name, ChatLine to, string text)
+    /// <param name="seal">The answer is sealed too, so it can repeat a sealed text.</param>
+    public static string Reply(string name, ChatLine to, string text, bool seal = false)
     {
         if (text == "") return ""; // only a picture or file
-        var about = to.Sealed && to.Opened == "" ? "Sealed message" : to.Summary.ReplaceLineEndings(" "); // the other side may not have opened ours yet
+        var about = to.Sealed && to.Opened == "" && !seal ? "Sealed message" : to.Summary.ReplaceLineEndings(" "); // the other side may not have opened ours yet
         if (about.Length > 150) about = about[..(char.IsHighSurrogate(about[149]) ? 149 : 150)] + "…";
         return $"> {name}: {about}\n{(text.StartsWith('>') ? "\n" : "")}{text}";
     }
 
     public IReadOnlyList<FileItem> Files { get; } = files;
     public IReadOnlyList<FileItem> ShownFiles => Hidden ? [] : Files;
+    public bool HasFiles => ShownFiles.Count > 0;
+    /// <summary>Its text is in a box where it can be selected.</summary>
+    public bool CanSelect { get; private set; }
+    public void LetSelect() { if (CanSelect) return; CanSelect = true; PropertyChanged?.Invoke(this, new(nameof(CanSelect))); }
     public uint No { get; init; }
     public bool Sealed { get; init; }
     /// <summary>When a sealed message was opened, as text. Empty until then.</summary>

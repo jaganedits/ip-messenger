@@ -8,7 +8,8 @@ using System.Text.Json;
 namespace IPMessenger;
 
 /// <summary>A newer version on GitHub. The checksum comes from there too.</summary>
-public record Release(Version Version, string Url, string Sha256);
+/// <param name="News">What is new in it. Null if that is not known.</param>
+public record Release(Version Version, string Url, string Sha256, string[]? News = null);
 
 /// <summary>
 /// Finds and installs new versions. The running file is never touched: the new one is saved next to it, started,
@@ -48,6 +49,14 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.1.0",
+            "New messages: the button on the taskbar blinks and shows how many there are. The icon near the clock blinks too.",
+            "Emoji have colour while you type.",
+            "Files have an icon with their type, and an × to remove one before you send.",
+            "Replies show the name and the message they answer beside a blue line.",
+            "While the lock is on, the box says that your message will be sealed.",
+            "A new version shows here with what is new and how far the download is.",
+            "Faster: opening chats, scrolling, searching and changing between chats and groups."),
         new("2.0.0",
             "New settings: pages on the left, options grouped together, and switches instead of check boxes.",
             "Your picture, name and group are on their own page, Profile.",
@@ -85,10 +94,18 @@ public static class Updates
             if (version <= current) return null;
             var file = r.GetProperty("assets").EnumerateArray().First(a => a.GetProperty("name").GetString() == "IPMessenger.exe");
             return file.GetProperty("digest").GetString() is ['s', 'h', 'a', '2', '5', '6', ':', .. var sum]
-                ? new(version, file.GetProperty("browser_download_url").GetString()!, sum)
+                ? new(version, file.GetProperty("browser_download_url").GetString()!, sum, NewsIn(r.TryGetProperty("body", out var text) ? text.GetString() : null))
                 : throw new IOException("The new version cannot be verified.");
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { throw new IOException("The answer from GitHub cannot be used.", e); }
+    }
+
+    /// <summary>The list under the first heading of the release, as plain text.</summary>
+    static string[]? NewsIn(string? text)
+    {
+        var lines = (text ?? "").ReplaceLineEndings("\n").Split('\n').SkipWhile(l => !l.StartsWith("## New")).Skip(1).TakeWhile(l => !l.StartsWith('#'))
+            .Where(l => l.StartsWith("- ")).Select(l => l[2..].Replace("**", "").Replace("`", "").Trim()).Take(8).ToArray();
+        return lines.Length == 0 ? null : lines;
     }
 
     /// <summary>How long a download may stand still.</summary>

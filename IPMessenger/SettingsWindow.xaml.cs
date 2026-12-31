@@ -47,7 +47,7 @@ public partial class SettingsWindow : Window
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
         UpdatesBox.IsChecked = settings.CheckUpdates;
         ShowUpdate();
-        ContentRendered += (_, _) => { if (UpdateNow) { Tabs.SelectedItem = AboutTab; Update_Click(this, new()); } }; // Loaded can come twice
+        ContentRendered += (_, _) => { if (ShowAbout) Tabs.SelectedItem = AboutTab; if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
         SourceInitialized += (_, _) => Look.PaintTitle(this);
         Closed += (_, _) => closed.Cancel();
     }
@@ -132,6 +132,8 @@ public partial class SettingsWindow : Window
 
     /// <summary>Update as soon as the window is open.</summary>
     public bool UpdateNow { get; init; }
+    /// <summary>Start with the About page.</summary>
+    public bool ShowAbout { get; init; }
 
     /// <summary>The new version is ready, so the app has to close.</summary>
     public bool Restart { get; private set; }
@@ -139,15 +141,28 @@ public partial class SettingsWindow : Window
 
     void ShowUpdate(string? note = null)
     {
-        UpdateButton.Content = Updates.Found is { } r ? $"_Update to {r.Version}" : "Check for _updates";
-        UpdateNote.Text = note ?? (Updates.Found is null ? $"Version {Updates.Current}"
-            : $"You have version {Updates.Current}. Updating saves these settings, then closes the app and opens it again.");
-        UpdateButton.IsEnabled = true;
+        var r = Updates.Found;
+        UpdateCard.Visibility = r is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateButton.Visibility = r is null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateTitle.Text = $"Version {r?.Version} is here";
+        UpdateState.Text = "Updating saves these settings, then closes the app and opens it again.";
+        UpdateNews.ItemsSource = r?.News;
+        UpdateProgress.Visibility = Visibility.Collapsed;
+        UpdateNote.Text = note ?? $"Version {Updates.Current}";
+        UpdateButton.IsEnabled = InstallButton.IsEnabled = true;
+    }
+
+    void ShowProgress(int percent)
+    {
+        if (InstallButton.IsEnabled) return; // it ended already
+        UpdateState.Text = $"Downloading: {percent}%";
+        UpdateProgress.Value = percent;
+        UpdateProgress.Visibility = Visibility.Visible;
     }
 
     async void Update_Click(object sender, RoutedEventArgs e)
     {
-        UpdateButton.IsEnabled = false;
+        UpdateButton.IsEnabled = InstallButton.IsEnabled = false;
         try
         {
             if (Updates.Found is null)
@@ -157,7 +172,10 @@ public partial class SettingsWindow : Window
                 if (newest || !UpdateNow) { ShowUpdate(newest ? $"You have version {Updates.Current}, the newest one." : null); return; }
             }
             var r = Updates.Found!;
-            await Updates.DownloadAsync(r, new Progress<int>(p => { if (!UpdateButton.IsEnabled) UpdateNote.Text = $"Downloading version {r.Version}: {p}%"; }), closed.Token);
+            ShowUpdate(); // with what is new
+            UpdateButton.IsEnabled = InstallButton.IsEnabled = false;
+            ShowProgress(0);
+            await Updates.DownloadAsync(r, new Progress<int>(ShowProgress), closed.Token);
             if (!Store()) { ShowUpdate(); return; }
             Restart = true;
             DialogResult = true;

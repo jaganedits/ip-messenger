@@ -19,7 +19,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 - **Copy a message:** point at it and click the copy icon next to the arrow. The pop-up has the same icon.
 - **Forward a message:** point at it, click the envelope with the arrow, choose people and click **Send**.
 - **Pop-up:** it shows who wrote. Answer in it with Enter, or click the speech bubble to open the chat.
-- **Emoji:** click the smiley, or press the Windows key and the full stop. In the box they are black and white, once sent they have colour.
+- **Emoji:** click the smiley, or press the Windows key and the full stop.
 - **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group. If you already wrote something, click another person: it comes along.
 - **Files and pictures:** use the paperclip, drop files on the chat, or paste a picture with Ctrl+V. For a whole folder, open it and click **Open** without choosing a file.
 - **Mark a screenshot:** click the capture button and choose a part of the screen. Draw a box, a line or an arrow with a note, then click **OK**. The pencil next to an attached picture does the same.
@@ -33,7 +33,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 ## Update
 
-When there is a new version, a button for it stays below the list of people. Click it, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **About**, **Check for updates** and **Update**.
+When there is a new version, a card for it shows below the list of people. Click **Update**, and the app updates, closes and opens again by itself. You can also look yourself: click the settings icon (two sliders), then **About**, **Check for updates** and **Update now**.
 
 If the update fails, do it by hand, as below.
 

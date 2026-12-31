@@ -5,12 +5,62 @@
         PreviewKeyDown="Window_PreviewKeyDown" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
         Background="{DynamicResource Page}" Title="IP Messenger" Width="1180" Height="760" MinWidth="820" MinHeight="400">
     <Window.Resources>
-        <!-- The text of a message, so it can be selected and copied. -->
         <DataTemplate x:Key="PlainText">
+            <TextBlock Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
+        </DataTemplate>
+        <!-- The same once the mouse or the keyboard was there, so it can be selected and copied. A box takes much longer to make. -->
+        <DataTemplate x:Key="TextToSelect">
             <TextBox Style="{StaticResource Bare}" Text="{Binding Body, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap" />
         </DataTemplate>
         <DataTemplate x:Key="RichText">
             <TextBlock l:Links.Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
+        </DataTemplate>
+        <!-- Next to the bubble, while the mouse or the keyboard is at the message. -->
+        <DataTemplate x:Key="Actions">
+            <StackPanel Orientation="Horizontal" Margin="2,0" VerticalAlignment="Center">
+                <Button Style="{StaticResource Icon}" Content="&#xE97A;" Width="32" Height="32" FontSize="16" Click="Reply_Click" ToolTip="Reply to this message"
+                        AutomationProperties.Name="Reply to this message"
+                        Visibility="{Binding DataContext.IsOne, ElementName=ChatPane, Converter={StaticResource Show}}" />
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CopyMessage}" Focusable="False" />
+                <Button Style="{StaticResource Icon}" Content="&#xE89C;" Width="32" Height="32" FontSize="16" Click="Forward_Click" ToolTip="Forward this message"
+                        AutomationProperties.Name="Forward this message"
+                        Visibility="{Binding CanForward, Mode=OneWay, Converter={StaticResource Show}}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SealedPart">
+            <StackPanel>
+                <TextBlock Text="Sealed message" FontWeight="SemiBold" />
+                <TextBlock Text="The sender will see when you open it." FontSize="12" Foreground="{DynamicResource Sub}" TextWrapping="Wrap" />
+                <Button Style="{StaticResource Soft}" Content="Open it" Click="Unseal_Click" Margin="0,8" HorizontalAlignment="Left" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="FilesPart">
+            <ItemsControl ItemsSource="{Binding ShownFiles, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                        <Button Click="Picture_Click" ContextMenu="{StaticResource PictureMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
+                                AutomationProperties.Name="Picture, open in full size"
+                                Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
+                            <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />
+                        </Button>
+                        <DockPanel Margin="0,4,0,12" HorizontalAlignment="Left" Visibility="{Binding HasRow, Mode=OneWay, Converter={StaticResource Show}}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FileIcon}" Focusable="False" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="{Binding Action}" Click="File_Click" Margin="12,0,0,0"
+                                    VerticalAlignment="Center" Visibility="{Binding HasAction, Converter={StaticResource Show}}" />
+                            <StackPanel VerticalAlignment="Center" MinWidth="150">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                                <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Style="{StaticResource Meta}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </DockPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+        <DataTemplate x:Key="WaitingPart">
+            <Button Style="{StaticResource Soft}" Content="Don't send" Click="CancelWaiting_Click" Margin="0,4,0,8" HorizontalAlignment="Right" />
         </DataTemplate>
     </Window.Resources>
     <Grid>
@@ -54,8 +104,12 @@
                     </ControlTemplate>
                 </ComboBox.Template>
             </ComboBox>
-            <Button DockPanel.Dock="Bottom" Style="{StaticResource Rail}" Content="{StaticResource DrawSettings}" Click="Settings_Click"
-                    ToolTip="Settings" AutomationProperties.Name="Settings" />
+            <Grid DockPanel.Dock="Bottom">
+                <Button Style="{StaticResource Rail}" Content="{StaticResource DrawSettings}" Click="Settings_Click" ToolTip="Settings" AutomationProperties.Name="Settings" />
+                <!-- There is a new version. -->
+                <Ellipse x:Name="UpdateSpot" Width="10" Height="10" Margin="0,7,14,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"
+                         Fill="{DynamicResource AccentFillColorDefaultBrush}" Stroke="{DynamicResource Page}" StrokeThickness="1.5" />
+            </Grid>
         </DockPanel>
 
         <Border Grid.Column="1" Background="{DynamicResource ListBoxBackground}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,1,0" CornerRadius="12,0,0,0"
@@ -79,10 +133,28 @@
                 </DockPanel>
             </Border>
             <TextBlock x:Name="NobodyFound" DockPanel.Dock="Top" Text="Nobody found." Foreground="{DynamicResource Sub}" Margin="12,8" Visibility="Collapsed" />
-            <Button x:Name="UpdateBar" DockPanel.Dock="Bottom" Click="UpdateBar_Click" HorizontalAlignment="Stretch" Margin="4,8,4,12" Visibility="Collapsed"
-                    Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" Margin="4,8,4,14" Padding="14,12,8,14" CornerRadius="12" Visibility="Collapsed"
+                    Background="{DynamicResource ListBoxItemSelectedBackgroundThemeBrush}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" VerticalAlignment="Top" Click="UpdateLater_Click"
+                                ToolTip="Later" AutomationProperties.Name="Update later" />
+                        <Image Source="{x:Static l:Look.Logo}" Width="36" Height="36" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="UpdateText" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="UpdateFrom" FontSize="12" Foreground="{DynamicResource Sub}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+                    <UniformGrid Columns="2" Margin="0,12,6,0">
+                        <Button Style="{StaticResource Soft}" Content="What's new" Click="UpdateNews_Click" Margin="0,0,4,0" Padding="8,0" />
+                        <Button Style="{StaticResource Soft}" Content="Update" Click="Update_Click" Margin="4,0,0,0" Padding="8,0" Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
             <ListBox x:Name="PeopleList" AutomationProperties.Name="People" SelectionMode="Extended" BorderThickness="0" Padding="0" Background="Transparent"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
                      SelectionChanged="People_SelectionChanged">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -112,6 +184,7 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.GroupStyle>
                     <GroupStyle>
+                        <GroupStyle.Panel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></GroupStyle.Panel>
                         <GroupStyle.ContainerStyle>
                             <Style TargetType="GroupItem">
                                 <Setter Property="Margin" Value="0,0,0,-2" />
@@ -241,33 +314,45 @@
                 </DockPanel>
             </Border>
             <DockPanel DockPanel.Dock="Bottom" Margin="24,0,24,20">
-                <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,4,4,4" CornerRadius="12"
+                <Border DockPanel.Dock="Top" Margin="0,0,0,8" CornerRadius="12"
                         Background="{DynamicResource Theirs}" Visibility="{Binding HasReply, Mode=OneWay, Converter={StaticResource Show}}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" FontSize="12" Click="CancelReply_Click"
+                        <Border DockPanel.Dock="Left" Width="4" CornerRadius="12,0,0,12" Background="{DynamicResource Read}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" FontSize="12" Margin="4" Click="CancelReply_Click"
                                 ToolTip="Do not reply to this message (Esc)" AutomationProperties.Name="Cancel reply" />
-                        <TextBlock l:Emoji.Text="{Binding ReplyText, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <StackPanel Margin="12,8" VerticalAlignment="Center">
+                            <TextBlock l:Emoji.Text="{Binding ReplyWho, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Read}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock l:Emoji.Text="{Binding ReplyText, Mode=OneWay}" FontSize="13" Foreground="{DynamicResource Sub}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
                     </DockPanel>
                 </Border>
                 <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="14,10" CornerRadius="12" Background="{DynamicResource Theirs}" Visibility="{Binding HasAttached, Converter={StaticResource Show}}">
                 <StackPanel>
+                    <ScrollViewer MaxHeight="212" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl ItemsSource="{Binding Attached}" AutomationProperties.Name="Attached files">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="{Binding Image, Mode=OneWay}" ContextMenu="{StaticResource PictureMenu}" MaxHeight="64" MaxWidth="120" StretchDirection="DownOnly" Margin="0,0,8,4"
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" FontSize="12" Width="32" Height="32" Click="Detach_Click"
+                                            ToolTip="Do not send this file" AutomationProperties.Name="Remove this file" />
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FileIcon}" Focusable="False" Margin="0,0,12,0"
+                                                    Visibility="{Binding HasRow, Mode=OneWay, Converter={StaticResource Show}}" />
+                                    <Image Source="{Binding Image, Mode=OneWay}" ContextMenu="{StaticResource PictureMenu}" MaxHeight="64" MaxWidth="120" StretchDirection="DownOnly" Margin="0,0,12,0"
                                            Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}" />
-                                    <TextBlock Text="{Binding Label, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <Button Style="{StaticResource Icon}" Content="&#xE70F;" Click="Mark_Click" Margin="4,0,0,0"
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE70F;" Click="Mark_Click" Margin="4,0,0,0"
                                             Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}"
                                             ToolTip="Draw on the picture" AutomationProperties.Name="Mark the picture" />
-                                </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title, Mode=OneWay}" />
+                                        <TextBlock Text="{Binding ShortDetails, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource Sub}" />
+                                    </StackPanel>
+                                </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </ScrollViewer>
                     <TextBlock Text="If they use the original IP Messenger, it may download these without encryption."
                                FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
-                    <Button Content="Re_move attachments" Click="ClearAttached_Click" Margin="0,4,0,0" />
                 </StackPanel>
                 </Border>
                 <Grid>
@@ -281,19 +366,23 @@
                     <Button DockPanel.Dock="Left" Style="{StaticResource RoundIcon}" Content="{StaticResource DrawSmile}" Click="Emoji_Click"
                             ToolTip="Emoji (Windows key + .)" AutomationProperties.Name="Emoji" />
                     <ToggleButton x:Name="SealBox" DockPanel.Dock="Left" Style="{StaticResource RoundIcon}" Content="{StaticResource DrawLock}"
-                                  ToolTip="Sealed: they click to open the message, and you see when they did" AutomationProperties.Name="Sealed" />
+                                  ToolTip="Sealed: they click to open the message, and you see when they did. It stays on until you click it again." AutomationProperties.Name="Sealed" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource SendIcon}" Click="Send_Click" ToolTip="Send (Enter)" AutomationProperties.Name="Send" />
                     <Grid Margin="10,2">
-                        <TextBox x:Name="Input" Style="{StaticResource Bare}" AutomationProperties.Name="Message" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="120"
+                        <TextBox x:Name="Input" Style="{StaticResource Bare}" AutomationProperties.Name="Message" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="120" l:Emoji.InColour="True"
                                  VerticalContentAlignment="Center" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Input_PreviewKeyDown"
                                  ToolTip="Enter to send, Shift+Enter for a new line" />
-                        <TextBlock Text="Type a message">
+                        <TextBlock>
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                <Setter Property="Text" Value="Type a message" />
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Text, ElementName=Input}" Value="">
                                         <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SealBox}" Value="True">
+                                        <Setter Property="Text" Value="Type a sealed message" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -307,7 +396,7 @@
             <Border>
                 <!-- Only the messages in sight are drawn. All of a long chat would take over a second. -->
                 <ItemsControl x:Name="LinesList" ItemsSource="{Binding Lines}" AutomationProperties.Name="Conversation" Focusable="False"
-                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
                     <ItemsControl.Template>
                         <ControlTemplate TargetType="ItemsControl">
                             <ScrollViewer x:Name="Scroller" CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="24,0,24,17">
@@ -321,8 +410,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Style="{StaticResource Row}">
-                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Day}" Focusable="False" />
-                                <DockPanel Background="Transparent">
+                                <l:OnDemand Part="{StaticResource Day}" When="{Binding StartsDay, Mode=OneWay}" />
+                                <DockPanel Background="Transparent" MouseEnter="Line_MouseEnter" IsKeyboardFocusWithinChanged="Line_FocusChanged">
                                     <DockPanel.Style>
                                         <Style TargetType="DockPanel">
                                             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -334,74 +423,42 @@
                                         </Style>
                                     </DockPanel.Style>
                                     <!-- Next to the bubble, seen when the mouse is over the message. -->
-                                    <StackPanel Orientation="Horizontal" Margin="2,0" VerticalAlignment="Center">
-                                        <StackPanel.Style>
-                                            <Style TargetType="StackPanel">
-                                                <Setter Property="Opacity" Value="0" />
+                                    <l:OnDemand Part="{StaticResource Actions}" KeepsPlace="True" Visibility="Visible" Width="100" Height="32" Focusable="True"
+                                                AutomationProperties.Name="Reply, copy or forward">
+                                        <l:OnDemand.Style>
+                                            <Style TargetType="l:OnDemand">
                                                 <Setter Property="DockPanel.Dock" Value="Right" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Left" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Mine}" Value="True">
                                                         <Setter Property="DockPanel.Dock" Value="Left" />
+                                                        <Setter Property="HorizontalContentAlignment" Value="Right" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DockPanel}}" Value="True">
-                                                        <Setter Property="Opacity" Value="1" />
+                                                        <Setter Property="When" Value="True" />
                                                     </DataTrigger>
-                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=DockPanel}}" Value="True">
+                                                        <Setter Property="When" Value="True" />
+                                                    </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </StackPanel.Style>
-                                        <Button Style="{StaticResource Icon}" Content="&#xE97A;" Width="32" Height="32" FontSize="16" Click="Reply_Click" ToolTip="Reply to this message"
-                                                AutomationProperties.Name="Reply to this message"
-                                                Visibility="{Binding DataContext.IsOne, ElementName=ChatPane, Converter={StaticResource Show}}" />
-                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CopyMessage}" Focusable="False" />
-                                        <Button Style="{StaticResource Icon}" Content="&#xE89C;" Width="32" Height="32" FontSize="16" Click="Forward_Click" ToolTip="Forward this message"
-                                                AutomationProperties.Name="Forward this message"
-                                                Visibility="{Binding CanForward, Mode=OneWay, Converter={StaticResource Show}}" />
-                                    </StackPanel>
+                                        </l:OnDemand.Style>
+                                    </l:OnDemand>
                                     <ContentControl Style="{StaticResource Bubble}" ToolTip="{Binding Tip, Mode=OneWay}">
                                         <StackPanel>
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Quote}" Focusable="False" />
-                                            <StackPanel Visibility="{Binding Hidden, Mode=OneWay, Converter={StaticResource Show}}">
-                                                <TextBlock Text="Sealed message" FontWeight="SemiBold" />
-                                                <TextBlock Text="The sender will see when you open it." FontSize="12" Foreground="{DynamicResource Sub}" TextWrapping="Wrap" />
-                                                <Button Style="{StaticResource Soft}" Content="Open it" Click="Unseal_Click" Margin="0,8" HorizontalAlignment="Left" />
-                                            </StackPanel>
-                                            <ItemsControl ItemsSource="{Binding ShownFiles, Mode=OneWay}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel>
-                                                        <Button Click="Picture_Click" ContextMenu="{StaticResource PictureMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
-                                                                AutomationProperties.Name="Picture, open in full size"
-                                                                Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
-                                                            <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />
-                                                        </Button>
-                                                        <DockPanel Margin="0,4,0,12" HorizontalAlignment="Left" Visibility="{Binding HasRow, Mode=OneWay, Converter={StaticResource Show}}">
-                                                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <ContentControl Content="{StaticResource DrawFile}" FontSize="20" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Focusable="False"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            </Border>
-                                                            <Button DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="{Binding Action}" Click="File_Click" Margin="12,0,0,0"
-                                                                    VerticalAlignment="Center" Visibility="{Binding HasAction, Converter={StaticResource Show}}" />
-                                                            <StackPanel VerticalAlignment="Center" MinWidth="150">
-                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
-                                                                <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Style="{StaticResource Meta}"
-                                                                           AutomationProperties.LiveSetting="Polite" />
-                                                            </StackPanel>
-                                                        </DockPanel>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <Button Style="{StaticResource Soft}" Content="Don't send" Click="CancelWaiting_Click" Margin="0,4,0,8" HorizontalAlignment="Right"
-                                                    Visibility="{Binding IsWaiting, Mode=OneWay, Converter={StaticResource Show}}" />
+                                            <l:OnDemand Part="{StaticResource Quote}" When="{Binding HasQuote, Mode=OneWay}" />
+                                            <l:OnDemand Part="{StaticResource SealedPart}" When="{Binding Hidden, Mode=OneWay}" />
+                                            <l:OnDemand Part="{StaticResource FilesPart}" When="{Binding HasFiles, Mode=OneWay}" />
+                                            <l:OnDemand Part="{StaticResource WaitingPart}" When="{Binding IsWaiting, Mode=OneWay}" />
                                             <l:TextAndTime>
                                                 <ContentControl Content="{Binding}" Focusable="False" Visibility="{Binding HasText, Mode=OneWay, Converter={StaticResource Show}}">
                                                     <ContentControl.Style>
                                                         <Style TargetType="ContentControl">
                                                             <Setter Property="ContentTemplate" Value="{StaticResource PlainText}" />
                                                             <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CanSelect, Mode=OneWay}" Value="True">
+                                                                    <Setter Property="ContentTemplate" Value="{StaticResource TextToSelect}" />
+                                                                </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsRich, Mode=OneTime}" Value="True">
                                                                     <Setter Property="ContentTemplate" Value="{StaticResource RichText}" />
                                                                 </DataTrigger>

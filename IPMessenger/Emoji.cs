@@ -63,6 +63,70 @@ public static unsafe partial class Emoji
         keybd_event(Dot, 0, 2, 0); keybd_event(Win, 0, 2, 0);
     }
 
+    /// <summary>Set on a text box, where people write. The box itself can only draw them in black and white.</summary>
+    public static readonly DependencyProperty InColourProperty = DependencyProperty.RegisterAttached("InColour", typeof(bool), typeof(Emoji), new(false, (o, _) =>
+        ((TextBox)o).Loaded += (_, _) =>
+        {
+            var box = (TextBox)o;
+            if (AdornerLayer.GetAdornerLayer(box) is { } layer && layer.GetAdorners(box)?.Any(a => a is Cover) != true) layer.Add(new Cover(box));
+        }));
+    public static bool GetInColour(DependencyObject o) => (bool)o.GetValue(InColourProperty);
+    public static void SetInColour(DependencyObject o, bool value) => o.SetValue(InColourProperty, value);
+
+    /// <summary>Lies on top of a text box and draws each emoji over the black and white one.</summary>
+    sealed class Cover : Adorner
+    {
+        readonly TextBox box;
+        bool any;
+
+        public Cover(TextBox box) : base(box)
+        {
+            this.box = box;
+            IsHitTestVisible = false;
+            box.TextChanged += (_, _) => Again(In(box.Text));
+            box.SelectionChanged += (_, _) => Again(any);
+            box.SizeChanged += (_, _) => Again(any);
+            box.IsVisibleChanged += (_, _) => Again(any);
+            box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => Again(any)));
+            any = In(box.Text);
+        }
+
+        void Again(bool now)
+        {
+            if (!now && !any) return;
+            any = now;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext to)
+        {
+            if (!any || !box.IsVisible) return;
+            if (!box.IsMeasureValid || !box.IsArrangeValid) box.UpdateLayout();
+            var (size, dpi) = (box.FontSize, VisualTreeHelper.GetDpi(box).PixelsPerDip);
+            var (from, until) = (box.SelectionStart, box.SelectionStart + box.SelectionLength);
+            var back = (Brush)box.FindResource("Field");
+            to.PushClip(new RectangleGeometry(new(0, 0, box.ActualWidth, box.ActualHeight)));
+            var at = 0;
+            foreach (var (text, emoji) in Split(box.Text))
+            {
+                var start = at;
+                at += text.Length;
+                if (!emoji || Picture(text, (int)Math.Round(size * dpi)) is not { } image) continue;
+                var place = box.GetRectFromCharacterIndex(start);
+                var end = box.GetRectFromCharacterIndex(at - 1, trailingEdge: true);
+                if (place.IsEmpty || end.IsEmpty || place.Bottom < 0 || place.Top > box.ActualHeight) continue;
+                var whole = new Rect(place.X, place.Y, Math.Max(1, end.X - place.X), place.Height);
+                to.DrawRectangle(back, null, new(whole.X + 1, whole.Y, Math.Max(0, whole.Width - 1), whole.Height)); // the line where one writes stays in sight
+                to.DrawImage(image, new(whole.X, whole.Y, image.PixelWidth / dpi, image.PixelHeight / dpi));
+                if (start >= until || at <= from) continue;
+                to.PushOpacity(box.SelectionOpacity);
+                to.DrawRectangle(box.SelectionBrush, null, whole);
+                to.Pop();
+            }
+            to.Pop();
+        }
+    }
+
     /// <summary>One emoji, as large as the text around it.</summary>
     sealed class Sign(string emoji) : FrameworkElement
     {
