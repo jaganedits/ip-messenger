@@ -617,6 +617,13 @@ finally { Directory.Delete(root, true); }
     chat.MarkRead();
     Check("a new message lists the person on top until the chat is closed", own == "Stores" && onTop == Conversation.NewSection && chat.IsNew && chat.Latest > DateTime.Now.AddMinutes(-1));
 
+    var other = chat.Title;
+    Conversation.OwnKey = before.Key;
+    var note = FileItem.Offer(1, Environment.ProcessPath!).ForMyself();
+    Check("the chat with ourselves says so, and its files need no saving", other == "Gautham" && chat is { Title: "Gautham (You)", Info: "Message yourself" }
+        && note is { State: FileState.Done, Action: "Show in folder" });
+    Conversation.OwnKey = "";
+
     // Another app takes over the same address and port.
     using var one = new LanClient("eve", "PC-E", keyA, any, []);
     _ = one.RunAsync();
