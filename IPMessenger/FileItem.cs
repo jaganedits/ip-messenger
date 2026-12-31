@@ -55,6 +55,12 @@ public class FileItem : INotifyPropertyChanged
         IsFolder = false, Picture = true, Incoming = true, State = FileState.Done
     };
 
+    /// <summary>In the chat with ourselves nobody has to save it. It stays where it is.</summary>
+    public FileItem ForMyself() => new()
+    {
+        Id = Id, Name = Name, Path = Path, Size = Size, IsFolder = IsFolder, Picture = Picture, Incoming = true, State = FileState.Done
+    };
+
     // --- Wire format of the list after a message: "id:name:size:mtime:attr:\a" (hex, except the id).
     // Pictures have ":8=position in the text" after the attr
 

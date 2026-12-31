@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         this.settings = settings;
         pictures = Pictures.FolderFor(settings.Port);
         saveFolder = settings.SaveFolder;
+        Conversation.OwnKey = $"{client.User}\n{client.Host}".ToUpperInvariant(); // as in Peer.Key
         LoadHistory();
         peopleView = new(people) { Filter = o => o is Conversation c && (// Those selected stay in sight, so nobody gets or misses a message unnoticed.
             PeopleList.SelectedItems.Contains(c) || (FindBox.Text.Trim() != "" ? c.Matches(FindBox.Text)
@@ -981,10 +982,11 @@ public partial class MainWindow : Window
     async Task<string?> DeliverAsync(Conversation c, string text, FileItem[] files, bool seal = false, bool toSeveral = false)
     {
         var behind = c.Lines.Any(l => l.IsWaiting); // keeps the order
+        if (c.IsMe) files = [.. files.Select(f => f.ForMyself())];
         var line = new ChatLine(true, text, files) { Status = "Sending…", No = client.NextNo(), Sealed = seal, ToSeveral = toSeveral };
         c.Add(line);
         if (c == Current) Scroller.ScrollToEnd();
-        if (c.Online && !behind) await TrySendAsync(c, line);
+        if ((c.Online || c.IsMe) && !behind) await TrySendAsync(c, line);
         else
         {
             line.Status = ChatLine.Waiting;
@@ -996,6 +998,13 @@ public partial class MainWindow : Window
 
     async Task TrySendAsync(Conversation c, ChatLine line)
     {
+        if (c.IsMe) // a note to ourselves stays here, or it would come back as a second message
+        {
+            line.Status = "Delivered";
+            line.MarkOpened();
+            Save(c, line, mine: true);
+            return;
+        }
         var before = line.Status;
         line.Status = "Sending…";
         // The same number every time, so a message whose confirmation got lost is not shown twice.
@@ -1228,10 +1237,14 @@ public class Conversation : INotifyPropertyChanged
         .All(w => $"{Name}\n{Peer.Host}\n{Peer.Group}".Contains(w, StringComparison.CurrentCultureIgnoreCase));
 
     public string Name => Crypto.PlainName(Peer.Nick);
+    /// <summary>Our own <see cref="Peer.Key"/>, to know the chat with ourselves.</summary>
+    public static string OwnKey { get; set; } = "";
+    public bool IsMe => Peer.Key == OwnKey;
+    public string Title => IsMe ? $"{Name} (You)" : Name;
     public string Security => !Online ? "Offline, messages are sent when they are back"
         : Peer.Encrypts ? "Encrypted"
         : "Not encrypted: their app does not support it, so others on the network could read this";
-    public string Info => IsSeveral ? chosen : string.Join(" · ", new[] { Peer.Host, ShowAddress && Online ? Peer.EndPoint.Address.ToString() : "", Peer.Group, Online && Peer.Away ? "Away" : "", Security }.Where(s => s != ""));
+    public string Info => IsSeveral ? chosen : IsMe ? "Message yourself" : string.Join(" · ", new[] { Peer.Host, ShowAddress && Online ? Peer.EndPoint.Address.ToString() : "", Peer.Group, Online && Peer.Away ? "Away" : "", Security }.Where(s => s != ""));
 
     // --- How the person looks in the list
     public string Place => Peer.Group == "" ? Peer.Host : $"{Peer.Group} · {Peer.Host}";
@@ -1242,7 +1255,7 @@ public class Conversation : INotifyPropertyChanged
     public string Initial => Name == "" ? "?" : StringInfo.GetNextTextElement(Name).ToUpper();
     public string StatusText => !Online ? "offline" : Peer.Away ? "away" : "online";
     public string StatusColor => Peer.Away ? "#F5A623" : "#25D366";
-    public string ListName => Online && Peer.Away ? $"{Name} (away)" : Name;
+    public string ListName => Online && Peer.Away ? $"{Title} (away)" : Title;
     public string LastTime => Lines.LastOrDefault() is not { } l ? "" : l.Time.Date == DateTime.Today ? l.Clock : l.Day;
     public string Preview => Lines.LastOrDefault() is not { } l ? Peer.Host
         : (l.Mine ? "You: " : "") + l.Summary.ReplaceLineEndings(" ");

@@ -195,7 +195,7 @@
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Face}" Focusable="False" Margin="0,0,12,0"
                                     Visibility="{Binding IsOne, Converter={StaticResource Show}}" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock l:Emoji.Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock l:Emoji.Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Info}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
