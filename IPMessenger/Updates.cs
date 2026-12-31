@@ -49,6 +49,12 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.2.0",
+            "The app can install itself, with an icon in the Start menu and on the desktop. Windows lists it under Installed apps, where you can uninstall it.",
+            "Settings save by themselves on every page.",
+            "A message that was not sent is marked in red and has a button to send it again.",
+            "Groups: everyone stays in their own group, with new messages first.",
+            "The History window and the reply box of the pop-up look like the rest of the app."),
         new("2.1.1",
             "Your picture: all of it is in the circle at first. Drag it, or go closer, to choose what others see.",
             "A saved file only says that it is saved. Hold the mouse on its name to see where.",

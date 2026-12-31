@@ -208,6 +208,10 @@
                                 <Trigger Property="Text" Value="">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </Trigger>
+                                <DataTrigger Binding="{Binding NotSent, Mode=OneWay}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Bad}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>

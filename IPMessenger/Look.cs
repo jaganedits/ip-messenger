@@ -87,6 +87,7 @@ public static partial class Look
         Set("MineSub", "#C4D9EC", "#3F566C");
         Set("MineQuote", "#173F66", "#C3DBF3");
         Set("Theirs", "#272D34", "#EFF2F5");
+        Set("Bad", "#FFB4AB", "#B3261E"); // a message that was not sent
         Set("Link", "#8CCBFF", "#004E9C");
         Set("Read", "#8CCBFF", "#0067C0");
         Set("Field", "#272D34", "#FFFFFF");

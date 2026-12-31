@@ -53,6 +53,9 @@ public class Settings
     /// <summary>Leave the port to the original IP Messenger, so that both can run.</summary>
     public bool Beside { get; set; }
 
+    /// <summary>The user opens the app without installing it, and is not asked again.</summary>
+    public bool NoInstall { get; set; }
+
     [JsonIgnore] public int Port { get; private set; } = LanClient.DefaultPort;
 
     static string PathFor(int port) => Path.ChangeExtension(History.PathFor(port).Replace("history", "settings"), ".json");
@@ -159,7 +162,7 @@ public class Settings
         set
         {
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\" {Port} hidden");
+            if (value) k.SetValue(RunName, $"\"{Installed.Best(Port)}\" {Port} hidden");
             else k.DeleteValue(RunName, throwOnMissingValue: false);
         }
     }

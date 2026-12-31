@@ -60,7 +60,10 @@
             </ItemsControl>
         </DataTemplate>
         <DataTemplate x:Key="WaitingPart">
-            <Button Style="{StaticResource Soft}" Content="Don't send" Click="CancelWaiting_Click" Margin="0,4,0,8" HorizontalAlignment="Right" />
+            <Button Style="{StaticResource Soft}" Content="Don't send" Click="CancelWaiting_Click" Margin="0,8,0,4" HorizontalAlignment="Right" />
+        </DataTemplate>
+        <DataTemplate x:Key="AgainPart">
+            <Button Style="{StaticResource Soft}" Content="Send again" Click="SendAgain_Click" Margin="0,8,0,4" HorizontalAlignment="Right" />
         </DataTemplate>
     </Window.Resources>
     <Grid>
@@ -450,7 +453,6 @@
                                             <l:OnDemand Part="{StaticResource Quote}" When="{Binding HasQuote, Mode=OneWay}" />
                                             <l:OnDemand Part="{StaticResource SealedPart}" When="{Binding Hidden, Mode=OneWay}" />
                                             <l:OnDemand Part="{StaticResource FilesPart}" When="{Binding HasFiles, Mode=OneWay}" />
-                                            <l:OnDemand Part="{StaticResource WaitingPart}" When="{Binding IsWaiting, Mode=OneWay}" />
                                             <l:TextAndTime>
                                                 <ContentControl Content="{Binding}" Focusable="False" Visibility="{Binding HasText, Mode=OneWay, Converter={StaticResource Show}}">
                                                     <ContentControl.Style>
@@ -469,6 +471,8 @@
                                                 </ContentControl>
                                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Time}" Focusable="False" />
                                             </l:TextAndTime>
+                                            <l:OnDemand Part="{StaticResource WaitingPart}" When="{Binding IsWaiting, Mode=OneWay}" />
+                                            <l:OnDemand Part="{StaticResource AgainPart}" When="{Binding CanSendAgain, Mode=OneWay}" />
                                         </StackPanel>
                                     </ContentControl>
                                 </DockPanel>
