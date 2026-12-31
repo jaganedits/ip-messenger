@@ -10,6 +10,22 @@
         <BooleanToVisibilityConverter x:Key="Show" />
 
         <!-- A thin scroll bar over the edge of what it scrolls. It shows while the mouse is there, or while it is dragged. -->
+        <!-- Around what the keyboard is at, instead of Windows' old dotted line. -->
+        <Style x:Key="Focus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate><Rectangle Margin="1" RadiusX="8" RadiusY="8" StrokeThickness="2" Stroke="{DynamicResource AccentFillColorDefaultBrush}" SnapsToDevicePixels="True" /></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RoundFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate><Ellipse Margin="-3" StrokeThickness="2" Stroke="{DynamicResource AccentFillColorDefaultBrush}" /></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Jump" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
@@ -248,6 +264,7 @@
 
         <!-- Icon buttons: the Content is one of the icons above, or a letter of Windows' own icon font. Each needs a ToolTip and an AutomationProperties.Name. -->
         <Style x:Key="Icon" TargetType="ButtonBase">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
             <Setter Property="FontSize" Value="20" />
             <Setter Property="Width" Value="40" />
@@ -297,11 +314,13 @@
 
         <!-- In the box where messages are written. -->
         <Style x:Key="RoundIcon" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource RoundFocus}" />
             <Setter Property="Border.CornerRadius" Value="20" />
             <Setter Property="Margin" Value="0,2,2,2" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
         <Style x:Key="SendIcon" TargetType="ButtonBase" BasedOn="{StaticResource Icon}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource RoundFocus}" />
             <Setter Property="Content" Value="{StaticResource DrawSend}" />
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
@@ -313,6 +332,7 @@
 
         <!-- A button with a word, in a message and in the settings. -->
         <Style x:Key="Soft" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="Height" Value="36" />
             <Setter Property="Padding" Value="16,0" />
             <Setter Property="FontWeight" Value="SemiBold" />

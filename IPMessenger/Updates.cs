@@ -49,6 +49,11 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.1.1",
+            "Your picture: all of it is in the circle at first. Drag it, or go closer, to choose what others see.",
+            "A saved file only says that it is saved. Hold the mouse on its name to see where.",
+            "The About page has no Save button. Its switch saves by itself.",
+            "No more black border around the list of people. A blue line shows where the keyboard is."),
         new("2.1.0",
             "New messages: the button on the taskbar blinks and shows how many there are. The icon near the clock blinks too.",
             "Emoji have colour while you type.",

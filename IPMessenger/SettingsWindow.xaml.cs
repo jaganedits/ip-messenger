@@ -49,6 +49,7 @@ public partial class SettingsWindow : Window
         ShowUpdate();
         ContentRendered += (_, _) => { if (ShowAbout) Tabs.SelectedItem = AboutTab; if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
         SourceInitialized += (_, _) => Look.PaintTitle(this);
+        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); }; // Cancel is not on every page
         Closed += (_, _) => closed.Cancel();
     }
 
@@ -64,7 +65,16 @@ public partial class SettingsWindow : Window
 
     void Tabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (e.OriginalSource == Tabs) (Tabs.Template.FindName("Scroller", Tabs) as System.Windows.Controls.ScrollViewer)?.ScrollToTop(); // all pages share it
+        if (e.OriginalSource != Tabs) return;
+        (Tabs.Template.FindName("Scroller", Tabs) as System.Windows.Controls.ScrollViewer)?.ScrollToTop(); // all pages share it
+        // The About page is for reading, and its one switch saves by itself.
+        if (Tabs.Template.FindName("Footer", Tabs) is UIElement footer) footer.Visibility = Tabs.SelectedItem == AboutTab ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void Updates_Click(object sender, RoutedEventArgs e)
+    {
+        settings.CheckUpdates = UpdatesBox.IsChecked == true;
+        SaveFile();
     }
 
     void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; Links.Open(e.Uri); }
@@ -73,7 +83,11 @@ public partial class SettingsWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Your picture", Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff" };
         if (dialog.ShowDialog(this) != true) return;
-        try { ShowPicture(Pictures.MakeFace(dialog.FileName)); }
+        try
+        {
+            var window = new FaceWindow(Pictures.Open(dialog.FileName)) { Owner = this };
+            if (window.ShowDialog() == true) ShowPicture(window.Face);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageWindow.Show(this, ex.Message, Title); }
     }
 
@@ -239,7 +253,6 @@ public partial class SettingsWindow : Window
         settings.TellOpened = OpenedBox.IsChecked == true;
         settings.AwayWhenLocked = LockBox.IsChecked == true;
         settings.ExtraAddresses = extra;
-        settings.CheckUpdates = UpdatesBox.IsChecked == true;
         settings.Beside = BesideBox.IsChecked == true;
         settings.KeepHistory = KeepBox.IsChecked == true;
         settings.Name = NameBox.Text;
@@ -249,15 +262,19 @@ public partial class SettingsWindow : Window
         settings.Sound = SoundBox.IsChecked == true;
         settings.AwayAfterMinutes = minutes;
         settings.AwayMessages = AwayBox.Text.Split('\n');
-        try
+        SaveFile(() =>
         {
-            settings.Save();
             if (settings.StartWithWindows != (StartBox.IsChecked == true)) settings.StartWithWindows = StartBox.IsChecked == true;
-        }
+        });
+        return true;
+    }
+
+    void SaveFile(Action? more = null)
+    {
+        try { settings.Save(); more?.Invoke(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             MessageWindow.Show(this, $"The settings work now but could not be saved for next time.\n\n{ex.Message}", Title);
         }
-        return true;
     }
 }
