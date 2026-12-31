@@ -41,13 +41,14 @@
                 </ItemsControl>
             </ScrollViewer>
         </DockPanel>
-        <DockPanel Margin="0,8,0,0">
-            <Button x:Name="ReplyButton" DockPanel.Dock="Right" Style="{StaticResource SendIcon}" Click="Reply_Click" Margin="8,0,0,0"
+        <Border Style="{StaticResource Box}" CornerRadius="28" Padding="6" Margin="0,8,0,0">
+        <DockPanel>
+            <Button x:Name="ReplyButton" DockPanel.Dock="Right" Style="{StaticResource SendIcon}" Click="Reply_Click"
                     ToolTip="Send (Enter)" AutomationProperties.Name="Send" />
-            <Grid>
-                <TextBox x:Name="ReplyBox" l:Emoji.InColour="True" AutomationProperties.Name="Reply" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90" Padding="12,9,8,8"
-                         VerticalScrollBarVisibility="Auto" PreviewKeyDown="Reply_PreviewKeyDown" />
-                <TextBlock Text="Type a reply" Margin="14,0,0,0">
+            <Grid Margin="14,2,10,2">
+                <TextBox x:Name="ReplyBox" Style="{StaticResource Bare}" l:Emoji.InColour="True" AutomationProperties.Name="Reply" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90"
+                         VerticalContentAlignment="Center" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Reply_PreviewKeyDown" />
+                <TextBlock Text="Type a reply">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -61,6 +62,7 @@
                 </TextBlock>
             </Grid>
         </DockPanel>
+        </Border>
         <TextBlock x:Name="Problem" Visibility="Collapsed" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"
                    AutomationProperties.LiveSetting="Assertive" />
     </StackPanel>

@@ -171,18 +171,11 @@
                     <Border Grid.Column="1" Background="{DynamicResource ListBoxBackground}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="12,0,0,0"
                             KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
                         <DockPanel>
-                            <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,12" KeyboardNavigation.TabIndex="2">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Cancel" IsCancel="True" MinWidth="88" />
-                                    <Button Content="Save" IsDefault="True" Click="Save_Click" MinWidth="88" Margin="8,0,0,0" Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                            BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-                                </StackPanel>
-                            </Border>
                             <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" KeyboardNavigation.TabIndex="1">
                                 <StackPanel Margin="24,18,24,24">
                                     <TextBlock Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" FontSize="22" FontWeight="SemiBold"
                                                LineHeight="28" LineStackingStrategy="BlockLineHeight" Margin="0,0,0,12" />
-                                    <ContentPresenter ContentSource="SelectedContent" />
+                                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" /> <!-- the name lets screen readers find the page -->
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>
@@ -442,7 +435,17 @@
                             </StackPanel>
                         </DockPanel>
                         <Border Style="{StaticResource Between}" />
-                        <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions" Tag="Looks on GitHub every 3 hours" Click="Updates_Click" />
+                        <StackPanel x:Name="InstallRow">
+                            <DockPanel Style="{StaticResource Row}">
+                                <Button x:Name="InstallAppButton" DockPanel.Dock="Right" Content="_Install" Click="InstallApp_Click" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource Words}" Text="Install on this PC" />
+                                    <TextBlock x:Name="InstallNote" Style="{StaticResource Note}" Text="With an icon in the Start menu" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Style="{StaticResource Between}" />
+                        </StackPanel>
+                        <CheckBox x:Name="UpdatesBox" Content="Tell me about new _versions" Tag="Looks on GitHub every 3 hours" />
                         <Border Style="{StaticResource Between}" />
                         <DockPanel Style="{StaticResource Row}">
                             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center"><Hyperlink Foreground="{DynamicResource Link}" NavigateUri="https://www.linkedin.com/in/jaganedits/" RequestNavigate="Link_RequestNavigate">LinkedIn</Hyperlink></TextBlock>

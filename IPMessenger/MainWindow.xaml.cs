@@ -66,7 +66,6 @@ public partial class MainWindow : Window
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.HasUnread));
         peopleView.LiveFilteringProperties.Add(nameof(Conversation.Opened));
         peopleView.LiveSortingProperties.Add(nameof(Conversation.GroupPlace));
-        peopleView.LiveSortingProperties.Add(nameof(Conversation.SortKey));
         (peopleView.IsLiveGrouping, peopleView.IsLiveSorting, peopleView.IsLiveFiltering) = (true, true, true);
         ArrangePeople();
         PeopleList.ItemsSource = peopleView;
@@ -85,7 +84,7 @@ public partial class MainWindow : Window
         awayItem.Click += (_, _) => StatusBox.SelectedIndex = IsAway ? 0 : 1;
         menu.Items.Add(awayItem);
         menu.Items.Add("Settings", null, (_, _) => { BringBack(); OpenSettings(); });
-        menu.Items.Add("Exit", null, (_, _) => { exiting = true; Close(); });
+        menu.Items.Add("Exit", null, (_, _) => Exit());
         quietIcon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
         newIcon = WithSpot(quietIcon);
         blinkTimer.Tick += (_, _) => tray!.Icon = tray.Icon == newIcon ? quietIcon : newIcon;
@@ -163,6 +162,9 @@ public partial class MainWindow : Window
             foreach (var c in people) c.Refresh();
         };
     }
+
+    /// <summary>Closes the app, not only its window.</summary>
+    public void Exit() { exiting = true; Close(); }
 
     /// <summary>Joins the network. The window may stay hidden in the tray.</summary>
     public async void Start()
@@ -272,7 +274,7 @@ public partial class MainWindow : Window
             Notify(null, "Hotkey not available", $"Another program already uses Ctrl+Alt+{settings.Hotkey}. Choose another letter in Settings.");
     }
 
-    /// <summary>New messages on top, then those pinned, then the groups: our own first and people without one last. Those online come first, then the newest chat, then by name.</summary>
+    /// <summary>Chats: new messages on top, then those pinned. Groups: our own first and people without one last, and in each group also new messages and those pinned first. Then those online, the newest chat, the name.</summary>
     void ArrangePeople()
     {
         Conversation.ShowAddress = settings.ShowAddress;
@@ -284,14 +286,14 @@ public partial class MainWindow : Window
         {
             peopleView.GroupDescriptions.Clear();
             peopleView.SortDescriptions.Clear();
-            peopleView.SortDescriptions.Add(new(nameof(Conversation.IsNew), ListSortDirection.Descending));
             peopleView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Conversation.Section), null, StringComparison.CurrentCultureIgnoreCase));
             if (settings.ByGroup)
             {
                 peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupPlace), ListSortDirection.Ascending));
-                peopleView.SortDescriptions.Add(new(nameof(Conversation.SortKey), ListSortDirection.Ascending));
+                peopleView.SortDescriptions.Add(new(nameof(Conversation.GroupKey), ListSortDirection.Ascending));
             }
-            else peopleView.SortDescriptions.Add(new(nameof(Conversation.IsPinned), ListSortDirection.Descending));
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.IsNew), ListSortDirection.Descending));
+            peopleView.SortDescriptions.Add(new(nameof(Conversation.IsPinned), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Online), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Latest), ListSortDirection.Descending));
             peopleView.SortDescriptions.Add(new(nameof(Conversation.Name), ListSortDirection.Ascending));
@@ -301,7 +303,7 @@ public partial class MainWindow : Window
     void KeepOrder()
     {
         if (peopleView.IsLiveSorting != true || Mouse.LeftButton == MouseButtonState.Pressed) return;
-        var places = peopleView.Cast<Conversation>().Select(c => (!c.IsNew, settings.ByGroup ? c.GroupPlace : c.IsPinned ? 0 : 1)).ToList();
+        var places = peopleView.Cast<Conversation>().Select(c => settings.ByGroup ? c.GroupPlace : c.IsNew ? 0 : c.IsPinned ? 1 : 2).ToList();
         if (!places.SequenceEqual(places.Order())) peopleView.Refresh();
     }
 
@@ -343,13 +345,13 @@ public partial class MainWindow : Window
         var groups = people.Where(c => c.HasGroup).GroupBy(c => c.GroupKey).OrderBy(g => g.Key)
             .Select(g => g.GroupBy(c => c.GroupName).MaxBy(n => n.Count())!.Key);
         var window = new SettingsWindow(settings, groups, BringInAsync) { Owner = this, UpdateNow = update, ShowAbout = update || about };
-        if (window.ShowDialog() != true) return;
+        var hotkey = settings.Hotkey;
+        window.ShowDialog();
         client.Picture = settings.Picture;
-        Look.Use(settings.Theme);
         ShowStatuses();
         ArrangePeople();
         Current?.Refresh();
-        SetHotkey();
+        if (settings.Hotkey != hotkey) SetHotkey(); // it says so when another program has it
         SealBox.IsChecked = settings.Seal;
         client.Extra = [.. settings.ExtraAddresses.Select(System.Net.IPAddress.Parse)];
         if (client.Extra.Length > 0) client.Announce();
@@ -573,7 +575,7 @@ public partial class MainWindow : Window
         var kept = (e.Pictures ?? []).Select(p => Path.Combine(pictures, Path.GetFileName(p))).ToLookup(File.Exists);
         var gone = e.Files.Select(f => $"Attached: {f}").Concat(kept[false].Select(_ => "Attached: a picture that is no longer there"));
         return new ChatLine(e.Mine, string.Join("\n", gone.Prepend(e.Text).Where(s => s != "")), [.. kept[true].Select(FileItem.Kept)])
-        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true, With = History.PeerOf(e) };
+        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true, With = History.PeerOf(e), ToSeveral = e.ToSeveral, Partly = gone.Any() };
     }
 
     /// <summary>A message that could not be sent before this app was closed.</summary>
@@ -587,7 +589,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new(true, e.Shown, []) { Time = e.Time, Status = "Not sent: an attached file is no longer there" };
+            return new(true, e.Shown, []) { Time = e.Time, Status = "Not sent: an attached file is no longer there", Partly = true };
         }
     }
 
@@ -877,11 +879,7 @@ public partial class MainWindow : Window
     void Group_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not CollectionViewGroup group) return;
-        // Also those of the group who are listed above the groups now.
-        var chosen = group.Items.OfType<Conversation>().ToList();
-        if (group.Name is not (Conversation.NewSection or Conversation.PinnedSection))
-            chosen = [.. peopleView.Cast<Conversation>().Where(c => c.GroupKey == chosen[0].GroupKey)];
-        Choose([.. chosen.Where(c => !client.IsMe(c.Peer))]);
+        Choose([.. group.Items.OfType<Conversation>().Where(c => !client.IsMe(c.Peer))]);
         Input.Focus();
     }
 
@@ -1101,6 +1099,20 @@ public partial class MainWindow : Window
         Save(c, line, mine: true);
     }
 
+    void SendAgain_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } c || (sender as FrameworkElement)?.DataContext is not ChatLine { CanSendAgain: true } line) return;
+        if ((line.Files.Any(f => !File.Exists(f.Path) && !Directory.Exists(f.Path)) ? "An attached file is no longer there." : Problem(c, line.Text, [.. line.Files])) is { } problem)
+        {
+            MessageWindow.Show(this, problem, Title);
+            return;
+        }
+        foreach (var f in line.Files) f.OfferAgain();
+        line.Status = ChatLine.Waiting;
+        Save(c, line, mine: true);
+        SendWaiting(c);
+    }
+
     /// <summary>Saves received files without asking, if the user chose that. Folders have no known size, so they still ask.</summary>
     async void SaveFiles(Conversation c, ChatLine line)
     {
@@ -1258,21 +1270,19 @@ public class Conversation : INotifyPropertyChanged
     public string GroupName => HasGroup ? Peer.Group.Trim() : "No group";
     /// <summary>For sorting: "accounts" and "Accounts" are one group.</summary>
     public string GroupKey => GroupName.ToUpper();
-    /// <summary>They wrote, and it was not read or their chat is still open. Listed above all groups.</summary>
+    /// <summary>They wrote, and it was not read or their chat is still open. Listed above the others.</summary>
     public bool IsNew { get; set { if (field == value) return; field = value; Changed(); } }
     public const string NewSection = "New messages";
     /// <summary>The heading in the list.</summary>
-    public string Section => IsNew ? NewSection : IsPinned ? PinnedSection : ByGroup ? GroupName : "Recent";
+    public string Section => ByGroup ? GroupName : IsNew ? NewSection : IsPinned ? PinnedSection : "Recent";
     /// <summary>People are listed under their groups.</summary>
     public static bool ByGroup { get; set; } = true;
     /// <summary>The user keeps them at the top.</summary>
     public bool IsPinned { get; set { if (field == value) return; field = value; Changed(); } }
     public const string PinnedSection = "Pinned";
-    /// <summary>Those pinned are not sorted by group.</summary>
-    public string SortKey => IsPinned ? "" : GroupKey;
     public DateTime Latest => Lines.LastOrDefault()?.Time ?? DateTime.MinValue;
     public static string OwnGroup { get; set; } = "";
-    public int GroupPlace => IsPinned ? -1 : !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
+    public int GroupPlace => !HasGroup ? 2 : GroupKey == OwnGroup.Trim().ToUpper() ? 0 : 1;
     public static bool ShowAddress { get; set; }
 
     /// <summary>Not a person, but a message being written to several.</summary>
@@ -1410,6 +1420,11 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public bool Stored { get; set; }
     public const string Waiting = "Waiting until they are online";
     public bool IsWaiting => Mine && Status == Waiting;
+    public bool NotSent => Mine && Status.StartsWith("Not sent");
+    /// <summary>From the history, without the files it had.</summary>
+    public bool Partly { get; init; }
+    /// <summary>All of it is still here. What came from the history has only copies of its pictures.</summary>
+    public bool CanSendAgain => NotSent && !Partly && Files.All(f => !f.Incoming);
     public DateTime Time { get; init; } = DateTime.Now;
     /// <summary>First message of its day, so the date is shown above it.</summary>
     public bool StartsDay { get; private set; }

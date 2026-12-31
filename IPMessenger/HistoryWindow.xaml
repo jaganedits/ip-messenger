@@ -6,22 +6,40 @@
         WindowStartupLocation="CenterOwner" FocusManager.FocusedElement="{Binding ElementName=Words}">
     <DockPanel Margin="16,4,16,16">
         <DockPanel DockPanel.Dock="Top">
-            <ComboBox x:Name="People" DockPanel.Dock="Right" Width="200" Margin="8,0,0,0" AutomationProperties.Name="Whose messages"
+            <ComboBox x:Name="People" DockPanel.Dock="Right" Width="200" Height="40" Margin="8,0,0,0" AutomationProperties.Name="Whose messages"
                       SelectionChanged="People_SelectionChanged" />
-            <TextBox x:Name="Words" AutomationProperties.Name="Words to find" TextChanged="Words_TextChanged"
-                     ToolTip="Search by words, file names or people" />
+            <Border Style="{StaticResource Box}" CornerRadius="10" Height="40" Padding="12,0">
+                <DockPanel>
+                    <ContentControl Content="{StaticResource DrawSearch}" FontSize="16" Foreground="{DynamicResource Sub}" Focusable="False" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Grid>
+                        <TextBox x:Name="Words" Style="{StaticResource Bare}" VerticalContentAlignment="Center" AutomationProperties.Name="Words to find" TextChanged="Words_TextChanged"
+                                 ToolTip="Search by words, file names or people" />
+                        <TextBlock Text="Search messages">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=Words}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
         </DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,8">
-            <Button x:Name="Older" DockPanel.Dock="Right" Content="Show ol_der" Click="Older_Click" />
+            <Button x:Name="Older" DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="Show ol_der" Click="Older_Click" />
             <TextBlock x:Name="Hint" FontSize="12" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center"
                        AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Click="Close_Click" Margin="8,0,0,0" MinWidth="80" />
-            <Button DockPanel.Dock="Right" Content="_Open chat" Click="Open_Click" />
-            <Button DockPanel.Dock="Left" Content="_Copy text" Click="Copy_Click" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="Close" IsCancel="True" Click="Close_Click" Margin="8,0,0,0" MinWidth="80" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Soft}" Content="_Open chat" Click="Open_Click" />
+            <Button DockPanel.Dock="Left" Style="{StaticResource Soft}" Content="_Copy text" Click="Copy_Click" />
         </DockPanel>
-        <ListBox x:Name="Results" Background="{DynamicResource Paper}" AutomationProperties.Name="Messages found" HorizontalContentAlignment="Stretch"
+        <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="0,8">
+        <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Messages found" HorizontalContentAlignment="Stretch"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="Open_Click">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
@@ -78,5 +96,6 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        </Border>
     </DockPanel>
 </Window>

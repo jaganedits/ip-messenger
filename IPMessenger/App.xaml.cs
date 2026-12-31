@@ -10,7 +10,7 @@ namespace IPMessenger;
 
 public partial class App : Application
 {
-    EventWaitHandle? showWindow;
+    EventWaitHandle? showWindow, whenToExit;
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -52,6 +52,13 @@ public partial class App : Application
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((w, _) => Look.PaintTitle((Window)w)));
         var port = e.Args.Length > 0 && ushort.TryParse(e.Args[0], out var p) && p > 0 ? p : LanClient.DefaultPort;
 
+        if (e.Args.Contains(Installed.Uninstall))
+        {
+            Installed.Remove(port);
+            Shutdown();
+            return;
+        }
+
         // Started a second time: bring the running window back instead.
         bool first;
         for (var tries = 60; ; tries--)
@@ -87,6 +94,43 @@ public partial class App : Application
         {
             var settings = Settings.Load(port);
             Look.Use(settings.Theme);
+            if (Installed.Here(port))
+            {
+                try { Installed.Register(settings); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // the app works without it
+            }
+            else if (!e.Args.Contains("hidden") && OpensInstalled())
+            {
+                Shutdown();
+                return;
+            }
+
+            // True if the installed app opens instead of this file.
+            bool OpensInstalled()
+            {
+                if (!Installed.IsUpToDate(port))
+                {
+                    if (settings.NoInstall) return false;
+                    var offer = new InstallWindow(settings);
+                    if (offer.ShowDialog() != true)
+                    {
+                        if (!offer.Declined) return false;
+                        settings.NoInstall = true;
+                        try { settings.Save(); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                        return false;
+                    }
+                }
+                try { Installed.Start(port); }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    MessageWindow.Show(null, $"The installed app could not be started, so this file opens instead. An antivirus program may have stopped it.\n\n{ex.Message}");
+                    return false;
+                }
+                showWindow.Dispose();
+                return true;
+            }
+
             var key = Crypto.LoadOrCreateKey();
             LanClient Open(int at) => new(Environment.UserName, Environment.MachineName, key, new IPEndPoint(IPAddress.Any, at), home: port);
             LanClient client;
@@ -120,6 +164,7 @@ public partial class App : Application
             else window.Show();
             window.Start();
             ThreadPool.RegisterWaitForSingleObject(showWindow, (_, _) => Dispatcher.BeginInvoke(window.BringBack), null, -1, false);
+            ThreadPool.RegisterWaitForSingleObject(whenToExit = Installed.WhenToExit(port), (_, _) => Dispatcher.BeginInvoke(window.Exit), null, -1, false);
         }
         catch (SocketException ex)
         {

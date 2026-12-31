@@ -112,6 +112,7 @@ public class FileItem : INotifyPropertyChanged
 
     public void Finish(string path, bool encrypted) { (State, Path, Encrypted) = (FileState.Done, path, encrypted); Changed(); }
     public void Fail(string error) { (State, Error) = (FileState.Failed, error); Changed(); }
+    public void OfferAgain() { (State, Error) = (FileState.Waiting, ""); Changed(); }
     public void Decline() { State = FileState.Declined; Changed(); }
     void Changed() => PropertyChanged?.Invoke(this, new(null));
 

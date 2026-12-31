@@ -177,6 +177,17 @@ using (var raw = new UdpClient(any))
     b.SetProfile("Bob", "", null);
 }
 
+// --- Shortcuts, also for people with a name in another script
+{
+    var folder = Path.Combine(Path.GetTempPath(), "IPMessenger-ஜெகன்-" + Guid.NewGuid());
+    Directory.CreateDirectory(folder);
+    var (target, link) = (Path.Combine(folder, "a & b.exe"), Path.Combine(folder, "Link.lnk"));
+    File.WriteAllText(target, "");
+    Shortcut.Write(link, target, "24999");
+    Check("a shortcut opens what it should", Shortcut.Target(link) == target);
+    Directory.Delete(folder, true);
+}
+
 // --- Profile pictures
 {
     var faces = new List<byte[]?>();
@@ -624,12 +635,17 @@ finally { Directory.Delete(root, true); }
 
     // A new message brings the chat to the top of the list.
     var chat = new Conversation(before with { Group = "Stores" }, true);
+    Conversation.ByGroup = false;
     var own = chat.Section;
     chat.Add(new ChatLine(false, "hello", []));
     chat.AddUnread();
     var onTop = chat.Section;
     chat.MarkRead();
-    Check("a new message lists the person on top until the chat is closed", own == "Stores" && onTop == Conversation.NewSection && chat.IsNew && chat.Latest > DateTime.Now.AddMinutes(-1));
+    Conversation.ByGroup = true;
+    chat.IsPinned = true;
+    Check("under groups, everyone stays in their own group", chat is { IsNew: true, IsPinned: true, Section: "Stores", GroupPlace: 1 });
+    chat.IsPinned = false;
+    Check("a new message lists the person on top until the chat is closed", own == "Recent" && onTop == Conversation.NewSection && chat.IsNew && chat.Latest > DateTime.Now.AddMinutes(-1));
 
     var other = chat.Title;
     Conversation.OwnKey = before.Key;
@@ -637,6 +653,14 @@ finally { Directory.Delete(root, true); }
     Check("the chat with ourselves says so, and its files need no saving", other == "Gautham" && chat is { Title: "Gautham (You)", Info: "Message yourself" }
         && note is { State: FileState.Done, Action: "Show in folder" });
     Conversation.OwnKey = "";
+
+    ChatLine M(string status, bool partly = false, params FileItem[] files) => new(true, "x", files) { Status = status, Partly = partly };
+    var mineToSend = FileItem.Offer(2, Environment.ProcessPath!);
+    Check("only a message that was not sent, and is whole, can be sent again", M("Not sent: cancelled", false, mineToSend).CanSendAgain && !M("Not sent: x", true).CanSendAgain
+        && !M("Not sent: x", false, note).CanSendAgain && !M("Delivered").CanSendAgain && !M(ChatLine.Waiting).CanSendAgain);
+    mineToSend.Fail("");
+    mineToSend.OfferAgain();
+    Check("its file is offered again", mineToSend is { State: FileState.Waiting, Error: "" });
 
     // Another app takes over the same address and port.
     using var one = new LanClient("eve", "PC-E", keyA, any, []);

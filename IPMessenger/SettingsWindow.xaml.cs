@@ -46,10 +46,24 @@ public partial class SettingsWindow : Window
         MinutesBox.Text = (settings.AwayAfterMinutes > 0 ? settings.AwayAfterMinutes : 10).ToString();
         AwayBox.Text = string.Join(Environment.NewLine, settings.AwayMessages);
         UpdatesBox.IsChecked = settings.CheckUpdates;
+        if (Installed.Here(settings.Port)) InstallRow.Visibility = Visibility.Collapsed;
         ShowUpdate();
         ContentRendered += (_, _) => { if (ShowAbout) Tabs.SelectedItem = AboutTab; if (UpdateNow) Update_Click(this, new()); }; // Loaded can come twice
         SourceInitialized += (_, _) => Look.PaintTitle(this);
-        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); }; // Cancel is not on every page
+        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
+        // Everything saves by itself: a switch or choice at once, a text when the user goes on to something else in this window.
+        RoutedEventHandler switched = (_, e) => { if (e.OriginalSource is System.Windows.Controls.CheckBox) Store(); };
+        AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, switched);
+        AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, switched);
+        ThemeBox.SelectionChanged += (_, _) => Store();
+        LostKeyboardFocus += (_, e) => { if (e.OriginalSource is System.Windows.Controls.TextBox && e.NewFocus is not null) Store(); };
+        Closing += (_, e) =>
+        {
+            if (Store() is not { } wrong) return;
+            Tabs.SelectedItem = wrong.Tab;
+            e.Cancel = !MessageWindow.Ask(this, $"{wrong.Why}\n\nClose without this change?", Title);
+            if (e.Cancel) Dispatcher.BeginInvoke(() => wrong.Box.Focus()); // once the page is shown
+        };
         Closed += (_, _) => closed.Cancel();
     }
 
@@ -67,14 +81,6 @@ public partial class SettingsWindow : Window
     {
         if (e.OriginalSource != Tabs) return;
         (Tabs.Template.FindName("Scroller", Tabs) as System.Windows.Controls.ScrollViewer)?.ScrollToTop(); // all pages share it
-        // The About page is for reading, and its one switch saves by itself.
-        if (Tabs.Template.FindName("Footer", Tabs) is UIElement footer) footer.Visibility = Tabs.SelectedItem == AboutTab ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    void Updates_Click(object sender, RoutedEventArgs e)
-    {
-        settings.CheckUpdates = UpdatesBox.IsChecked == true;
-        SaveFile();
     }
 
     void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; Links.Open(e.Uri); }
@@ -86,12 +92,21 @@ public partial class SettingsWindow : Window
         try
         {
             var window = new FaceWindow(Pictures.Open(dialog.FileName)) { Owner = this };
-            if (window.ShowDialog() == true) ShowPicture(window.Face);
+            if (window.ShowDialog() != true) return;
+            ShowPicture(window.Face);
+            Store();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageWindow.Show(this, ex.Message, Title); }
     }
 
-    void NoPicture_Click(object sender, RoutedEventArgs e) => ShowPicture(null);
+    void NoPicture_Click(object sender, RoutedEventArgs e) { ShowPicture(null); Store(); }
+
+    void InstallApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (new InstallWindow(settings, this).ShowDialog() != true) return;
+        InstallNote.Text = "Installed. Open it from the Start menu the next time.";
+        InstallAppButton.Visibility = Visibility.Collapsed;
+    }
 
     async void Old_Click(object sender, RoutedEventArgs e)
     {
@@ -111,7 +126,9 @@ public partial class SettingsWindow : Window
     void Browse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for received files", InitialDirectory = FolderBox.Text };
-        if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
+        if (dialog.ShowDialog(this) != true) return;
+        FolderBox.Text = dialog.FolderName;
+        Store();
     }
 
     void Sound_Click(object sender, RoutedEventArgs e)
@@ -121,7 +138,9 @@ public partial class SettingsWindow : Window
             Title = "Sound for new messages", Filter = "Sounds (*.wav)|*.wav",
             InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media")
         };
-        if (dialog.ShowDialog(this) == true) SoundFileBox.Text = dialog.FileName;
+        if (dialog.ShowDialog(this) != true) return;
+        SoundFileBox.Text = dialog.FileName;
+        Store();
     }
 
     void Play_Click(object sender, RoutedEventArgs e)
@@ -135,13 +154,6 @@ public partial class SettingsWindow : Window
         try { Directory.CreateDirectory(folder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageWindow.Show(this, ex.Message, Title); return; }
         System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"");
-    }
-
-    void Wrong(System.Windows.Controls.TabItem tab, System.Windows.Controls.Control box, string why)
-    {
-        Tabs.SelectedItem = tab;
-        MessageWindow.Show(this, why, Title);
-        Dispatcher.BeginInvoke(() => box.Focus()); // once the page is shown
     }
 
     /// <summary>Update as soon as the window is open.</summary>
@@ -159,7 +171,7 @@ public partial class SettingsWindow : Window
         UpdateCard.Visibility = r is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateButton.Visibility = r is null ? Visibility.Visible : Visibility.Collapsed;
         UpdateTitle.Text = $"Version {r?.Version} is here";
-        UpdateState.Text = "Updating saves these settings, then closes the app and opens it again.";
+        UpdateState.Text = "Updating closes the app and opens it again.";
         UpdateNews.ItemsSource = r?.News;
         UpdateProgress.Visibility = Visibility.Collapsed;
         UpdateNote.Text = note ?? $"Version {Updates.Current}";
@@ -190,91 +202,77 @@ public partial class SettingsWindow : Window
             UpdateButton.IsEnabled = InstallButton.IsEnabled = false;
             ShowProgress(0);
             await Updates.DownloadAsync(r, new Progress<int>(ShowProgress), closed.Token);
-            if (!Store()) { ShowUpdate(); return; }
             Restart = true;
             DialogResult = true;
+            if (DialogResult != true) { Restart = false; ShowUpdate(); } // still open: something has to be corrected first
         }
         catch (OperationCanceledException) { } // the window was closed
         catch (IOException ex) { Updates.Found = null; ShowUpdate(ex.Message); } // look again the next time
     }
 
-    void Save_Click(object sender, RoutedEventArgs e) { if (Store()) DialogResult = true; }
-
-    /// <summary>False if something has to be corrected first.</summary>
-    bool Store()
+    /// <summary>Saves all that is right. Returns the first thing that is not, which stays as it was.</summary>
+    (System.Windows.Controls.TabItem Tab, System.Windows.Controls.Control Box, string Why)? Store()
     {
-        var minutes = 0;
-        if (IdleBox.IsChecked == true && (!int.TryParse(MinutesBox.Text, out minutes) || minutes is < 1 or > 600))
-        {
-            Wrong(AwayTab, MinutesBox, "Enter a number of minutes from 1 to 600.");
-            return false;
-        }
-        if (HotkeyBox.IsChecked == true && LetterBox.Text is not [>= 'A' and <= 'Z'])
-        {
-            Wrong(GeneralTab, LetterBox, "Enter one letter from A to Z for the hotkey.");
-            return false;
-        }
+        (System.Windows.Controls.TabItem, System.Windows.Controls.Control, string)? wrong = null;
+        void Wrong(System.Windows.Controls.TabItem tab, System.Windows.Controls.Control box, string why) => wrong ??= (tab, box, why);
+
+        if (IdleBox.IsChecked != true) settings.AwayAfterMinutes = 0;
+        else if (int.TryParse(MinutesBox.Text, out var minutes) && minutes is >= 1 and <= 600) settings.AwayAfterMinutes = minutes;
+        else Wrong(AwayTab, MinutesBox, "Enter a number of minutes from 1 to 600.");
+
+        if (HotkeyBox.IsChecked != true) settings.Hotkey = "";
+        else if (LetterBox.Text is [>= 'A' and <= 'Z']) settings.Hotkey = LetterBox.Text;
+        else Wrong(GeneralTab, LetterBox, "Enter one letter from A to Z for the hotkey.");
+
         string[] extra = [.. ExtraBox.Text.Split('\n').Select(a => a.Trim()).Where(a => a != "")];
-        if (extra.FirstOrDefault(a => !Settings.IsAddress(a)) is { } wrong)
+        if (extra.FirstOrDefault(a => !Settings.IsAddress(a)) is not { } bad) settings.ExtraAddresses = extra;
+        else Wrong(NetworkTab, ExtraBox, $"\"{bad}\" is not an address. Use four numbers, for example 192.168.5.255.");
+
+        settings.AutoSave = AutoSaveBox.IsChecked == true;
+        if (settings.AutoSave)
         {
-            Wrong(NetworkTab, ExtraBox, $"\"{wrong}\" is not an address. Use four numbers, for example 192.168.5.255.");
-            return false;
-        }
-        var megabytes = settings.AutoSaveMB;
-        if (AutoSaveBox.IsChecked == true)
-        {
-            if (!int.TryParse(MegabytesBox.Text, out megabytes) || megabytes is < 1 or > 10_000)
-            {
-                Wrong(FilesTab, MegabytesBox, "Enter a size from 1 to 10000 MB.");
-                return false;
-            }
+            if (int.TryParse(MegabytesBox.Text, out var megabytes) && megabytes is >= 1 and <= 10_000) settings.AutoSaveMB = megabytes;
+            else Wrong(FilesTab, MegabytesBox, "Enter a size from 1 to 10000 MB.");
             try
             {
-                if (!Path.IsPathFullyQualified(FolderBox.Text.Trim())) throw new IOException(@"Enter the whole path, for example D:\Received.");
-                Directory.CreateDirectory(FolderBox.Text.Trim());
+                var folder = FolderBox.Text.Trim();
+                if (!Path.IsPathFullyQualified(folder)) throw new IOException(@"Enter the whole path, for example D:\Received.");
+                Directory.CreateDirectory(folder);
+                settings.SaveFolder = folder;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 Wrong(FilesTab, FolderBox, $"This folder cannot be used.\n\n{ex.Message}");
-                return false;
             }
-            settings.SaveFolder = FolderBox.Text;
         }
-        settings.AutoSave = AutoSaveBox.IsChecked == true;
-        settings.AutoSaveMB = megabytes;
-        settings.Theme = (string)ThemeBox.SelectedValue;
+        var theme = (string)ThemeBox.SelectedValue;
+        if (theme != settings.Theme) Look.Use(settings.Theme = theme);
         settings.ByGroup = ByGroupBox.IsChecked == true;
         settings.ListOffline = OfflineBox.IsChecked == true;
         settings.ShowAddress = AddressBox.IsChecked == true;
-        settings.Hotkey = HotkeyBox.IsChecked == true ? LetterBox.Text : "";
         settings.HideText = HideTextBox.IsChecked == true;
         settings.SoundFile = SoundFileBox.Text;
         settings.Seal = SealBox.IsChecked == true;
         settings.TellOpened = OpenedBox.IsChecked == true;
         settings.AwayWhenLocked = LockBox.IsChecked == true;
-        settings.ExtraAddresses = extra;
         settings.Beside = BesideBox.IsChecked == true;
         settings.KeepHistory = KeepBox.IsChecked == true;
+        settings.CheckUpdates = UpdatesBox.IsChecked == true;
         settings.Name = NameBox.Text;
         settings.Group = GroupBox.Text;
         settings.Picture = picture;
         settings.PopUp = PopUpBox.IsChecked == true;
         settings.Sound = SoundBox.IsChecked == true;
-        settings.AwayAfterMinutes = minutes;
         settings.AwayMessages = AwayBox.Text.Split('\n');
-        SaveFile(() =>
+        try
         {
+            settings.Save();
             if (settings.StartWithWindows != (StartBox.IsChecked == true)) settings.StartWithWindows = StartBox.IsChecked == true;
-        });
-        return true;
-    }
-
-    void SaveFile(Action? more = null)
-    {
-        try { settings.Save(); more?.Invoke(); }
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             MessageWindow.Show(this, $"The settings work now but could not be saved for next time.\n\n{ex.Message}", Title);
         }
+        return wrong;
     }
 }

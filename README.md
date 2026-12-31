@@ -6,11 +6,11 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 
 ## Install
 
-1. Download `IPMessenger.exe` and put it in a folder where it can stay, for example `Documents\IPMessenger`. Nothing else is needed (64-bit Windows 10 or 11).
-2. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and switch off **Run together with the original IP Messenger**.
-3. Open `IPMessenger.exe`. Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
+1. Download `IPMessenger.exe` and open it (64-bit Windows 10 or 11). Windows may warn that it doesn't know the app, because it is not signed. If you got the file from someone you trust, click **More info**, then **Run anyway**.
+2. Click **Install**. The app gets its own place on the PC, an icon in the Start menu and a line in Windows' **Installed apps**. You can delete the downloaded file then. **Open without installing** works too, but keep the file where it can stay.
+3. You can keep the original IP Messenger. If it is open when this app starts, the app asks if it should close it. Click **Yes**, or colleagues on the original see you twice, once for each app. **No** keeps both open. To change that later, open the settings of this app, then **Network**, and switch off **Run together with the original IP Messenger**.
 4. If the Windows firewall asks, allow **Private networks**. Without this, nobody can find you.
-5. Click the settings icon (two sliders), enter your name and group, and click **Save**.
+5. Click the settings icon (two sliders), and enter your name and group. Everything there saves by itself.
 
 ## Use
 
@@ -40,11 +40,14 @@ If the update fails, do it by hand, as below.
 Version 1.0.2 and older don't have this button. To update by hand:
 
 1. Right-click the app's icon near the clock and choose **Exit**.
-2. Download the new `IPMessenger.exe` and replace the old file, in the same folder.
-3. Open it again.
+2. Download the new `IPMessenger.exe`, open it and click **Install**.
 
 Your messages, pictures and settings stay. They are in `Documents\IP Messenger`, not in the `.exe`.
 Your version, and what is new in it, is on the **About** page of the settings.
+
+## Uninstall
+
+Open Windows' **Settings**, **Apps**, **Installed apps**, find **IP Messenger**, and click **Uninstall**. Your messages, pictures and settings stay in `Documents\IP Messenger`. Delete that folder if you don't want them.
 
 ## For developers
 
