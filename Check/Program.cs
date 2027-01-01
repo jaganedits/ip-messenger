@@ -177,6 +177,31 @@ using (var raw = new UdpClient(any))
     b.SetProfile("Bob", "", null);
 }
 
+// --- The icons next to a message: reply, copy and forward
+{
+    var (shown, hidden) = (false, true);
+    var t = new Thread(() =>
+    {
+        // As in the chat, from a template.
+        var template = (System.Windows.DataTemplate)System.Windows.Markup.XamlReader.Parse("""
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:IPMessenger;assembly=IPMessenger">
+                <StackPanel>
+                    <StackPanel.Resources><DataTemplate x:Key="P"><Button /></DataTemplate></StackPanel.Resources>
+                    <l:OnDemand Part="{StaticResource P}" KeepsPlace="True" Width="100" />
+                    <l:OnDemand Part="{StaticResource P}" />
+                </StackPanel>
+            </DataTemplate>
+            """);
+        var panel = (System.Windows.Controls.StackPanel)template.LoadContent();
+        shown = panel.Children[0].Visibility == System.Windows.Visibility.Visible;
+        hidden = panel.Children[1].Visibility == System.Windows.Visibility.Collapsed;
+    });
+    t.SetApartmentState(ApartmentState.STA);
+    t.Start();
+    t.Join();
+    Check("the place for the icons next to a message is there", shown && hidden);
+}
+
 // --- Shortcuts, also for people with a name in another script
 {
     var folder = Path.Combine(Path.GetTempPath(), "IPMessenger-ஜெகன்-" + Guid.NewGuid());

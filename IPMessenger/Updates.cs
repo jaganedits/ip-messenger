@@ -49,6 +49,9 @@ public static class Updates
     /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
     public static News[] WhatsNew { get; } =
     [
+        new("2.2.2",
+            "Reply, copy and forward are back next to a message while you point at it. They were missing since version 2.1.0.",
+            "Right-click a message to reply, copy or forward it."),
         new("2.2.1",
             "Installing is one click: the first window has only the Install button.",
             "The Network page of the settings is easier to understand. The addresses of other offices are under Advanced.",

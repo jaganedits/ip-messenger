@@ -13,7 +13,8 @@ public class OnDemand : ContentControl
     public static readonly DependencyProperty PartProperty = DependencyProperty.Register(nameof(Part), typeof(DataTemplate), typeof(OnDemand), new(null, (o, _) => ((OnDemand)o).Show(((OnDemand)o).When)));
     public DataTemplate? Part { get => (DataTemplate?)GetValue(PartProperty); set => SetValue(PartProperty, value); }
     /// <summary>Takes up its place even while it is not there.</summary>
-    public bool KeepsPlace { get; set; }
+    // Part may have been set before this, and has hidden it then.
+    public bool KeepsPlace { get; set { field = value; if (value) Visibility = Visibility.Visible; } }
 
     static OnDemand()
     {
