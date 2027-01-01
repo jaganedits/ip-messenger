@@ -5,15 +5,22 @@
         PreviewKeyDown="Window_PreviewKeyDown" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
         Background="{DynamicResource Page}" Title="IP Messenger" Width="1180" Height="760" MinWidth="820" MinHeight="400">
     <Window.Resources>
+        <!-- Right-click on a message. What does not fit the message is left out when it opens. -->
+        <ContextMenu x:Key="MessageMenu" Opened="MessageMenu_Opened">
+            <MenuItem Header="_Reply" Click="Reply_Click"><MenuItem.Icon><TextBlock Text="&#xE97A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
+            <MenuItem Header="_Copy" Click="CopyText_Click"><MenuItem.Icon><TextBlock Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
+            <MenuItem Header="Copy _picture" Click="CopyPicture_Click"><MenuItem.Icon><TextBlock Text="&#xE8B9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
+            <MenuItem Header="_Forward" Click="Forward_Click"><MenuItem.Icon><TextBlock Text="&#xE89C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
+        </ContextMenu>
         <DataTemplate x:Key="PlainText">
             <TextBlock Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
         </DataTemplate>
         <!-- The same once the mouse or the keyboard was there, so it can be selected and copied. A box takes much longer to make. -->
         <DataTemplate x:Key="TextToSelect">
-            <TextBox Style="{StaticResource Bare}" Text="{Binding Body, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap" />
+            <TextBox Style="{StaticResource Bare}" Text="{Binding Body, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap" ContextMenu="{StaticResource MessageMenu}" />
         </DataTemplate>
         <DataTemplate x:Key="RichText">
-            <TextBlock l:Links.Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
+            <TextBlock l:Links.HasMenu="True" l:Links.Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
         </DataTemplate>
         <!-- Next to the bubble, while the mouse or the keyboard is at the message. -->
         <DataTemplate x:Key="Actions">
@@ -39,7 +46,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel>
-                        <Button Click="Picture_Click" ContextMenu="{StaticResource PictureMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
+                        <Button Click="Picture_Click" ContextMenu="{StaticResource MessageMenu}" Padding="0" Margin="0,4" HorizontalAlignment="Left" ToolTip="Open in full size"
                                 AutomationProperties.Name="Picture, open in full size"
                                 Visibility="{Binding HasImage, Mode=OneWay, Converter={StaticResource Show}}">
                             <Image Source="{Binding Image, Mode=OneWay}" MaxHeight="280" StretchDirection="DownOnly" />
@@ -415,7 +422,7 @@
                         <DataTemplate>
                             <StackPanel Style="{StaticResource Row}">
                                 <l:OnDemand Part="{StaticResource Day}" When="{Binding StartsDay, Mode=OneWay}" />
-                                <DockPanel Background="Transparent" MouseEnter="Line_MouseEnter" IsKeyboardFocusWithinChanged="Line_FocusChanged">
+                                <DockPanel Background="Transparent" ContextMenu="{StaticResource MessageMenu}" MouseEnter="Line_MouseEnter" IsKeyboardFocusWithinChanged="Line_FocusChanged">
                                     <DockPanel.Style>
                                         <Style TargetType="DockPanel">
                                             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -427,7 +434,7 @@
                                         </Style>
                                     </DockPanel.Style>
                                     <!-- Next to the bubble, seen when the mouse is over the message. -->
-                                    <l:OnDemand Part="{StaticResource Actions}" KeepsPlace="True" Visibility="Visible" Width="100" Height="32" Focusable="True"
+                                    <l:OnDemand Part="{StaticResource Actions}" KeepsPlace="True" Width="100" Height="32" Focusable="True"
                                                 AutomationProperties.Name="Reply, copy or forward">
                                         <l:OnDemand.Style>
                                             <Style TargetType="l:OnDemand">

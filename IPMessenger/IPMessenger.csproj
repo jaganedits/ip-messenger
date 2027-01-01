@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>2.2.1</Version> <!-- same as the release on GitHub, the app compares them -->
+    <Version>2.2.2</Version> <!-- same as the release on GitHub, the app compares them -->
     <Product>IP Messenger</Product>
     <Company>Jagan Murugaiyan</Company> <!-- in the properties of the file -->
     <TargetFramework>net10.0-windows</TargetFramework>

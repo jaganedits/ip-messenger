@@ -38,6 +38,11 @@ public static partial class Links
     public static string GetText(DependencyObject o) => (string)o.GetValue(TextProperty);
     public static void SetText(DependencyObject o, string value) => o.SetValue(TextProperty, value);
 
+    /// <summary>What is around the text has a menu for it.</summary>
+    public static readonly DependencyProperty HasMenuProperty = DependencyProperty.RegisterAttached("HasMenu", typeof(bool), typeof(Links), new(false, (o, _) => o.ClearValue(FrameworkElement.ContextMenuProperty)));
+    public static bool GetHasMenu(DependencyObject o) => (bool)o.GetValue(HasMenuProperty);
+    public static void SetHasMenu(DependencyObject o, bool value) => o.SetValue(HasMenuProperty, value);
+
     static void Changed(DependencyObject o, DependencyPropertyChangedEventArgs e)
     {
         if (o is not TextBlock block) return;
@@ -45,6 +50,7 @@ public static partial class Links
         block.Inlines.Clear();
         block.Inlines.AddRange(Show(text));
         System.Windows.Automation.AutomationProperties.SetName(block, text);
+        if (GetHasMenu(block)) return;
         block.ContextMenu = In(text) || Emoji.In(text) ? Copy("Copy message", text) : null; // such text cannot be selected
     }
 

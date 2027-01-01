@@ -936,9 +936,36 @@ public partial class MainWindow : Window
         await DeliverAsync(c, text, files, SealBox.IsChecked == true);
     }
 
+    /// <summary>The message of a button next to it, or of its menu. In a menu of a picture, the data is the picture.</summary>
+    static ChatLine? LineOf(object? sender)
+    {
+        var at = (sender as MenuItem)?.Parent is ContextMenu menu ? menu.PlacementTarget : sender as DependencyObject;
+        while (at is not (null or FrameworkElement { DataContext: ChatLine })) at = System.Windows.Media.VisualTreeHelper.GetParent(at);
+        return (at as FrameworkElement)?.DataContext as ChatLine;
+    }
+
+    void MessageMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        if (LineOf(menu.Items[0]) is not { } line) return;
+        bool[] fits = [Current is { IsSeveral: false }, line.HasText, menu.PlacementTarget is FrameworkElement { DataContext: FileItem }, line.CanForward];
+        for (var i = 0; i < fits.Length; i++) ((MenuItem)menu.Items[i]).Visibility = fits[i] ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Only the marked part, if there is one.</summary>
+    void CopyText_Click(object sender, RoutedEventArgs e)
+    {
+        if (LineOf(sender) is not { HasText: true } line) return;
+        var marked = ((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget is TextBox { SelectionLength: > 0 } box ? box.SelectedText : line.Body;
+        try { Clipboard.SetText(marked); }
+        catch (System.Runtime.InteropServices.ExternalException) { MessageWindow.Show(this, "Another program is using the clipboard. Try again.", Title); }
+    }
+
+    void CopyPicture_Click(object sender, RoutedEventArgs e) => App.CopyPicture(sender);
+
     void Reply_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { IsSeveral: false } c || (sender as FrameworkElement)?.DataContext is not ChatLine line) return;
+        if (Current is not { IsSeveral: false } c || LineOf(sender) is not { } line) return;
         c.ReplyTo = line;
         Input.Focus();
     }
@@ -977,7 +1004,7 @@ public partial class MainWindow : Window
 
     async void Forward_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: ChatLine { Hidden: false } line } button) return;
+        if (LineOf(sender) is not { Hidden: false } line) return;
         if (line.Files.Any(f => f.Path == ""))
         {
             MessageWindow.Show(this, "Save the attached files first, then forward the message.", Title);
@@ -992,7 +1019,7 @@ public partial class MainWindow : Window
         }
         var pick = new PickPeopleWindow(able, [], files.Length > 0) { Owner = this, Title = "Forward to" };
         if (pick.ShowDialog() != true || !await SendToAsync(null, pick.Chosen, line.Body, files, SealBox.IsChecked == true || line.Sealed)) return;
-        await App.ShowTick(button);
+        if (sender is Button button) await App.ShowTick(button);
     }
 
     /// <summary>Sends to everyone chosen, each in their own chat. False if someone cannot get it.</summary>
