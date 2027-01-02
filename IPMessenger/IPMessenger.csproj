@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>2.2.3</Version> <!-- same as the release on GitHub, the app compares them -->
+    <Version>2.3.0</Version> <!-- same as the release on GitHub, the app compares them -->
     <Product>IP Messenger</Product>
     <Company>Jagan Murugaiyan</Company> <!-- in the properties of the file -->
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -13,6 +13,7 @@
     <!-- Code that is ready to run, so the app starts and reacts sooner. -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages> <!-- as the app itself; the other languages of .NET add 6 MB -->
     <ApplicationIcon>app.ico</ApplicationIcon>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType> <!-- keeps the debug file and folder path out of shared copies -->
   </PropertyGroup>

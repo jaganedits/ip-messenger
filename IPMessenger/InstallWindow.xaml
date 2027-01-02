@@ -7,7 +7,11 @@
         <Image Source="{x:Static l:Look.Logo}" Width="72" Height="72" RenderOptions.BitmapScalingMode="HighQuality" />
         <TextBlock Text="Install IP Messenger" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,14,0,8" />
         <TextBlock Text="It gets its own place on this PC and an icon in the Start menu. Your messages and settings stay." Foreground="{DynamicResource Sub}" TextWrapping="Wrap" TextAlignment="Center" />
-        <CheckBox x:Name="DesktopBox" Content="Also put an icon on the _desktop" IsChecked="True" HorizontalAlignment="Center" Margin="0,16,0,0" FocusVisualStyle="{StaticResource Focus}" />
+        <StackPanel HorizontalAlignment="Center" Margin="0,12,0,0">
+            <CheckBox x:Name="DesktopBox" Content="Put an icon on the _desktop" IsChecked="True" Margin="0,4,0,0" FocusVisualStyle="{StaticResource Focus}" />
+            <CheckBox x:Name="StartBox" Content="Start with _Windows" Margin="0,4,0,0" FocusVisualStyle="{StaticResource Focus}" />
+            <CheckBox x:Name="OldBox" Content="Bring in my old _messages from the original" IsChecked="True" Margin="0,4,0,0" FocusVisualStyle="{StaticResource Focus}" />
+        </StackPanel>
         <TextBlock x:Name="Problem" Visibility="Collapsed" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" AutomationProperties.LiveSetting="Assertive" />
         <Button Style="{StaticResource Soft}" Content="_Install" IsDefault="True" Click="Install_Click" Height="40" Margin="0,20,0,8" Background="{DynamicResource AccentFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />

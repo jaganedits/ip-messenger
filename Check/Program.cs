@@ -305,7 +305,7 @@ using (var raw = new UdpClient(any))
     Check("the same or an older version is not offered", Updates.Read(Answer("v1.0.3", "\"sha256:ab\""), new(1, 0, 3)) is null && Updates.Read(Answer("v1.0.2", "null"), new(1, 0, 3)) is null);
     Check("answers without version, file or checksum are refused", Refused("<html>") && Refused("{}") && Refused(Answer("new", "null")) && Refused(Answer("v2.0.0", "null")) && Refused("""{ "tag_name": "v2.0.0", "assets": [] }"""));
 
-    Check("the About page tells what is new in this version", Updates.WhatsNew[0] is { Items.Length: > 0 } news && news.Version == $"{Updates.Current}");
+    Check("the About page tells what is new in this version", Updates.WhatsNew is { Items.Length: > 0 } news && news.Version == $"{Updates.Current}");
     using var web = new HttpListener { Prefixes = { "http://localhost:24254/" } };
     web.Start();
     byte[] program = [.. Enumerable.Range(0, 300_000).Select(i => (byte)i)];
@@ -434,7 +434,7 @@ using (var raw = new UdpClient(any))
                 using var l = k.CreateSubKey("BroadCast"); l.SetValue("0", "192.168.5.255");
             }
             var o = Settings.Original(Root);
-            Check("first start takes over the original's settings", o is { Name: "Meena", Group: "Stores", Sound: false, PopUp: false, Seal: true, TellOpened: false, KeepHistory: false, ExtraAddresses: ["192.168.5.255"], AwayMessages.Length: 6 });
+            Check("first start takes over the original's settings, but the pop-up is on", o is { Name: "Meena", Group: "Stores", Sound: false, PopUp: true, Seal: true, TellOpened: false, KeepHistory: false, ExtraAddresses: ["192.168.5.255"], AwayMessages.Length: 6 });
             Check("without the original: standard settings", Settings.Original(Root + "None") is { Sound: true, PopUp: true, Seal: false, KeepHistory: true });
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Root, false); }
