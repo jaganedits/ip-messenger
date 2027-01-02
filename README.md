@@ -15,10 +15,7 @@ The newest `.exe` is under [Releases](https://github.com/jaganedits/ip-messenger
 ## Use
 
 - **Send:** click a person, type, press Enter. Shift+Enter starts a new line.
-- **Reply, copy or forward:** right-click a message. The same is next to the message while you point at it.
-- **Reply:** point at a message and click the arrow next to it.
-- **Copy a message:** point at it and click the copy icon next to the arrow. The pop-up has the same icon.
-- **Forward a message:** point at it, click the envelope with the arrow, choose people and click **Send**.
+- **Reply, copy or forward:** point at a message and click the arrow next to it, or right-click the message. To forward, choose people and click **Send**. The pop-up has an icon to copy.
 - **Pop-up:** it shows who wrote. Answer in it with Enter, or click the speech bubble to open the chat.
 - **Emoji:** click the smiley, or press the Windows key and the full stop.
 - **Send to several people:** hold Ctrl or Shift and click them, or click the people icon next to a group. If you already wrote something, click another person: it comes along.

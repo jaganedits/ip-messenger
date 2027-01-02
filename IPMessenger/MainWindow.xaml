@@ -5,12 +5,12 @@
         PreviewKeyDown="Window_PreviewKeyDown" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
         Background="{DynamicResource Page}" Title="IP Messenger" Width="1180" Height="760" MinWidth="820" MinHeight="400">
     <Window.Resources>
-        <!-- Right-click on a message. What does not fit the message is left out when it opens. -->
-        <ContextMenu x:Key="MessageMenu" Opened="MessageMenu_Opened">
+        <!-- Right-click on a message, or the arrow next to it. What does not fit the message is left out when it opens. -->
+        <ContextMenu x:Key="MessageMenu" MinWidth="170" Opened="MessageMenu_Opened" Closed="MessageMenu_Closed">
             <MenuItem Header="_Reply" Click="Reply_Click"><MenuItem.Icon><TextBlock Text="&#xE97A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
             <MenuItem Header="_Copy" Click="CopyText_Click"><MenuItem.Icon><TextBlock Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
             <MenuItem Header="Copy _picture" Click="CopyPicture_Click"><MenuItem.Icon><TextBlock Text="&#xE8B9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
-            <MenuItem Header="_Forward" Click="Forward_Click"><MenuItem.Icon><TextBlock Text="&#xE89C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" /></MenuItem.Icon></MenuItem>
+            <MenuItem Header="_Forward" Click="Forward_Click"><MenuItem.Icon><TextBlock Text="&#xE97A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform ScaleX="-1" /></TextBlock.RenderTransform></TextBlock></MenuItem.Icon></MenuItem>
         </ContextMenu>
         <DataTemplate x:Key="PlainText">
             <TextBlock Text="{Binding Body, Mode=OneTime}" TextWrapping="Wrap" />
@@ -24,15 +24,14 @@
         </DataTemplate>
         <!-- Next to the bubble, while the mouse or the keyboard is at the message. -->
         <DataTemplate x:Key="Actions">
-            <StackPanel Orientation="Horizontal" Margin="2,0" VerticalAlignment="Center">
-                <Button Style="{StaticResource Icon}" Content="&#xE97A;" Width="32" Height="32" FontSize="16" Click="Reply_Click" ToolTip="Reply to this message"
-                        AutomationProperties.Name="Reply to this message"
-                        Visibility="{Binding DataContext.IsOne, ElementName=ChatPane, Converter={StaticResource Show}}" />
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CopyMessage}" Focusable="False" />
-                <Button Style="{StaticResource Icon}" Content="&#xE89C;" Width="32" Height="32" FontSize="16" Click="Forward_Click" ToolTip="Forward this message"
-                        AutomationProperties.Name="Forward this message"
-                        Visibility="{Binding CanForward, Mode=OneWay, Converter={StaticResource Show}}" />
-            </StackPanel>
+            <Button Content="&#xE70D;" Width="32" Height="32" FontSize="12" Margin="2,0" Background="{DynamicResource Theirs}"
+                    Click="Menu_Click" ToolTip="Reply, copy or forward" AutomationProperties.Name="Reply, copy or forward">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Icon}">
+                        <Setter Property="Border.CornerRadius" Value="16" />
+                    </Style>
+                </Button.Style>
+            </Button>
         </DataTemplate>
         <DataTemplate x:Key="SealedPart">
             <StackPanel>
@@ -434,7 +433,7 @@
                                         </Style>
                                     </DockPanel.Style>
                                     <!-- Next to the bubble, seen when the mouse is over the message. -->
-                                    <l:OnDemand Part="{StaticResource Actions}" KeepsPlace="True" Width="100" Height="32" Focusable="True"
+                                    <l:OnDemand Part="{StaticResource Actions}" KeepsPlace="True" Width="36" Height="32" Focusable="True"
                                                 AutomationProperties.Name="Reply, copy or forward">
                                         <l:OnDemand.Style>
                                             <Style TargetType="l:OnDemand">
@@ -455,7 +454,7 @@
                                             </Style>
                                         </l:OnDemand.Style>
                                     </l:OnDemand>
-                                    <ContentControl Style="{StaticResource Bubble}" ToolTip="{Binding Tip, Mode=OneWay}">
+                                    <ContentControl Style="{StaticResource Bubble}">
                                         <StackPanel>
                                             <l:OnDemand Part="{StaticResource Quote}" When="{Binding HasQuote, Mode=OneWay}" />
                                             <l:OnDemand Part="{StaticResource SealedPart}" When="{Binding Hidden, Mode=OneWay}" />
@@ -476,7 +475,7 @@
                                                         </Style>
                                                     </ContentControl.Style>
                                                 </ContentControl>
-                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Time}" Focusable="False" />
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Time}" Focusable="False" ToolTip="{Binding Tip, Mode=OneWay}" />
                                             </l:TextAndTime>
                                             <l:OnDemand Part="{StaticResource WaitingPart}" When="{Binding IsWaiting, Mode=OneWay}" />
                                             <l:OnDemand Part="{StaticResource AgainPart}" When="{Binding CanSendAgain, Mode=OneWay}" />
