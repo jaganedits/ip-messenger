@@ -57,3 +57,9 @@ To release a new version, for example 1.1.0, write it in `<Version>` in `IPMesse
 dotnet publish IPMessenger -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "publish\For colleagues"
 gh release create v1.1.0 "publish\For colleagues\IPMessenger.exe" --title "IP Messenger 1.1.0" --notes "What is new"
 ```
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share the code, as long as the copyright note stays in it.
+
+This is a separate app, not the official IP Messenger. That one is made by Hiroaki Shirouzu and FastCopy Lab, at [ipmsg.org](https://ipmsg.org).
