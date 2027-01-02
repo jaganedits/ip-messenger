@@ -468,6 +468,16 @@ try
     Check("waiting message keeps its files", Reload(new(DateTime.Now, "u", "h", "n", true, "later", ["a.txt"], "Waiting", 5, ToSend: [@"C:\a.txt"], ToSeveral: true)) is { ToSend: [@"C:\a.txt"], ToSeveral: true, No: 5 });
     HistoryEntry Reload(HistoryEntry e) { var h = new History(path + "3"); h.Add(e); return h.Load()[^1]; }
     Check("opened message is listed once, as opened", back.Count == 4 && back[^1] is { Opened: "Opened 10:00", Text: "sealed" });
+    var stars = new History(path + "6");
+    void Star(HistoryEntry e, bool on) => stars.Star(e.Time, e.User, e.Host, e.Mine, on);
+    var now = new HistoryEntry(DateTime.Now, "user", "PC", "Nick", false, "got now", [], "");
+    stars.AddAll([Entry(1, "one"), Entry(2, "two"), Entry(2, "theirs") with { Mine = false }, now, waiting]);
+    Star(Entry(1, ""), true); Star(Entry(2, ""), true); Star(now, true); Star(waiting, true); Star(Entry(1, ""), false);
+    stars.Add(waiting with { Opened = "Opened 10:00" }); // saved again after the star
+    Check("stars survive a restart, the last change counts", stars.Load().Where(e => e.Starred).Select(e => e.Text).SequenceEqual(["two", "sealed", "got now"]) && stars.Load().Count == 5);
+    Check("a star is not a message in older versions", File.ReadAllLines(path + "6").Count(l => l.Contains("\"Star\"") && !l.Contains("\"Nick\"")) == 5 && !File.ReadAllText(path + "6").Contains("Starred"));
+    HistoryEntry Moved(HistoryEntry e) => e with { User = "new key", Nick = "Me" };
+    Check("stars follow a message to its new chat", stars.Load(Moved).Count(e => e is { Starred: true, User: "new key", Nick: "Me" }) == 3);
     HistoryEntry[] some = [Entry(1, "Lunch at ONE") with { Nick = "Priya" }, Entry(2, "lunch tomorrow") with { Nick = "Ravi", Files = ["menu.pdf (1 KB)"] },
         Entry(3, "secret lunch") with { Mine = false, Sealed = true }, Entry(4, "சாப்பாடு")];
     Check("search finds words, files and people, newest first", History.Find(some, "lunch").Select(e => e.Nick).SequenceEqual(["Ravi", "Priya"])
