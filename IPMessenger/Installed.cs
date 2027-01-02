@@ -14,6 +14,8 @@ public static class Installed
 {
     /// <summary>Usage: IPMessenger.exe port uninstall. Windows starts this from its list of apps.</summary>
     public const string Uninstall = "uninstall";
+    /// <summary>At the first start: copy the messages of the original IP Messenger.</summary>
+    public const string BringIn = "bring-in";
 
     static string Suffix(int port) => port == LanClient.DefaultPort ? "" : $"-{port}";
     static string Name(int port) => port == LanClient.DefaultPort ? "IP Messenger" : $"IP Messenger ({port})";
@@ -24,20 +26,22 @@ public static class Installed
     /// <summary>This is the installed app, not a file that was only downloaded.</summary>
     public static bool Here(int port) => Exe(port).Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsThere(int port) => File.Exists(Exe(port));
+
     /// <summary>The installed app if there is one, or else this file.</summary>
-    public static string Best(int port) => File.Exists(Exe(port)) ? Exe(port) : Environment.ProcessPath!;
+    public static string Best(int port) => IsThere(port) ? Exe(port) : Environment.ProcessPath!;
 
     /// <summary>The installed one is newer than this file, or the same.</summary>
     public static bool IsUpToDate(int port)
     {
-        if (!File.Exists(Exe(port))) return false;
+        if (!IsThere(port)) return false;
         var v = FileVersionInfo.GetVersionInfo(Exe(port));
         var there = new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart);
         return there > Updates.Current || there == Updates.Current && new FileInfo(Exe(port)).Length == new FileInfo(Environment.ProcessPath!).Length;
     }
 
     /// <summary>It waits until this app has closed.</summary>
-    public static void Start(int port) => Process.Start(Exe(port), [$"{port}", Updates.AfterUpdate]);
+    public static void Start(int port, bool bringIn) => Process.Start(Exe(port), bringIn ? [$"{port}", Updates.AfterUpdate, BringIn] : [$"{port}", Updates.AfterUpdate]);
 
     /// <exception cref="IOException">Or UnauthorizedAccessException or COMException: it cannot be installed.</exception>
     public static void Install(Settings settings, bool desktop)

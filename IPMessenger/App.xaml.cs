@@ -111,12 +111,14 @@ public partial class App : Application
             // False if the installed app opens instead of this file, or none because the user closed the window.
             bool OpensHere()
             {
+                var bringIn = false;
                 if (!Installed.IsUpToDate(port))
                 {
                     var offer = new InstallWindow(settings);
                     if (offer.ShowDialog() != true) return offer.OpenAnyway;
+                    bringIn = offer.BringIn;
                 }
-                try { Installed.Start(port); }
+                try { Installed.Start(port, bringIn); }
                 catch (System.ComponentModel.Win32Exception ex)
                 {
                     MessageWindow.Show(null, $"The installed app could not be started, so this file opens instead. An antivirus program may have stopped it.\n\n{ex.Message}");
@@ -158,6 +160,7 @@ public partial class App : Application
             if (e.Args.Contains("hidden")) new WindowInteropHelper(window).EnsureHandle();
             else window.Show();
             window.Start();
+            if (e.Args.Contains(Installed.BringIn)) window.BringInOld();
             ThreadPool.RegisterWaitForSingleObject(showWindow, (_, _) => Dispatcher.BeginInvoke(window.BringBack), null, -1, false);
             ThreadPool.RegisterWaitForSingleObject(whenToExit = Installed.WhenToExit(port), (_, _) => Dispatcher.BeginInvoke(window.Exit), null, -1, false);
         }

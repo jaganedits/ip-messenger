@@ -46,63 +46,12 @@ public static class Updates
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { throw new IOException("GitHub cannot be reached. Check the internet connection.", e); }
     }
 
-    /// <summary>For the About page, the newest first. Each release adds its own, and old ones can go.</summary>
-    public static News[] WhatsNew { get; } =
-    [
-        new("2.2.3",
-            "One arrow next to a message opens a menu: reply, copy or forward. A right-click opens the same menu.",
-            "What happened to a message, such as when it was read, shows at its time and no longer covers the text."),
-        new("2.2.2",
-            "Reply, copy and forward are back next to a message while you point at it. They were missing since version 2.1.0.",
-            "Right-click a message to reply, copy or forward it."),
-        new("2.2.1",
-            "Installing is one click: the first window has only the Install button.",
-            "The Network page of the settings is easier to understand. The addresses of other offices are under Advanced.",
-            "Uninstalling also works while the app is still starting."),
-        new("2.2.0",
-            "The app can install itself, with an icon in the Start menu and on the desktop. Windows lists it under Installed apps, where you can uninstall it.",
-            "Settings save by themselves on every page.",
-            "A message that was not sent is marked in red and has a button to send it again.",
-            "Groups: everyone stays in their own group, with new messages first.",
-            "The History window and the reply box of the pop-up look like the rest of the app."),
-        new("2.1.1",
-            "Your picture: all of it is in the circle at first. Drag it, or go closer, to choose what others see.",
-            "A saved file only says that it is saved. Hold the mouse on its name to see where.",
-            "The About page has no Save button. Its switch saves by itself.",
-            "No more black border around the list of people. A blue line shows where the keyboard is."),
-        new("2.1.0",
-            "New messages: the button on the taskbar blinks and shows how many there are. The icon near the clock blinks too.",
-            "Emoji have colour while you type.",
-            "Files have an icon with their type, and an × to remove one before you send.",
-            "Replies show the name and the message they answer beside a blue line.",
-            "While the lock is on, the box says that your message will be sealed.",
-            "A new version shows here with what is new and how far the download is.",
-            "Faster: opening chats, scrolling, searching and changing between chats and groups."),
-        new("2.0.0",
-            "New settings: pages on the left, options grouped together, and switches instead of check boxes.",
-            "Your picture, name and group are on their own page, Profile.",
-            "Check for updates is now on this page.",
-            "A thin scroll bar that shows only while the mouse is over the list, the chat or the page."),
-        new("1.0.14",
-            "A new look, in light and dark: calmer colours, rounder messages and clearer icons.",
-            "Write to yourself: click your own name in the list. Each message is there once, like notes.",
-            "The settings icon now shows two sliders. It is still at the bottom left.",
-            "The app's icon shows in Chrome's list of downloads."),
-        new("1.0.13",
-            "This list: the About page shows what is new in each version."),
-        new("1.0.12",
-            "The pop-up shows the person's picture and name, with a box to reply.",
-            "Forward a message, a picture or a file: point at it and click the envelope with the arrow.",
-            "Pin people to the top of the list, with the pin at the top right of their chat.",
-            "If the original IP Messenger is open too, the app offers to close it, so nobody sees you twice."),
-        new("1.0.11",
-            "Copy a message with one click, in the chat and in the pop-up.",
-            "A reply to a sealed message shows its text once it was opened.",
-            "Questions and error messages have the app's own look."),
-        new("1.0.10",
-            "Choose light or dark in the settings.",
-            "Copy a screenshot, or a picture in the chat, to paste it in another app.")
-    ];
+    /// <summary>For the About page. Each release writes its own here.</summary>
+    public static News WhatsNew { get; } = new("2.3.0",
+        "Installing offers to start the app with Windows, and to bring in your old messages from the original IP Messenger.",
+        "New installations always start with the pop-up on.",
+        "This page shows only what is new in this version.",
+        "The app is smaller: 75 MB instead of 81 MB.");
     public record News(string Version, params string[] Items);
 
     /// <summary>GitHub's answer about the newest release.</summary>

@@ -459,22 +459,10 @@
                 </Border>
                 <TextBlock Style="{StaticResource Head}" Text="What's new" />
                 <Border Style="{StaticResource Card}">
-                    <ItemsControl ItemsSource="{x:Static l:Updates.WhatsNew}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel>
-                                    <Border Style="{StaticResource Between}" x:Name="Above" />
-                                    <StackPanel Margin="16,12,16,14">
-                                        <TextBlock Style="{StaticResource Words}" Text="{Binding Version, StringFormat=New in version {0}}" FontWeight="SemiBold" Margin="0,0,0,2" />
-                                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False" ItemTemplate="{StaticResource Point}" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Above" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <StackPanel DataContext="{x:Static l:Updates.WhatsNew}" Margin="16,12,16,14">
+                        <TextBlock Style="{StaticResource Words}" Text="{Binding Version, StringFormat=New in version {0}}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False" ItemTemplate="{StaticResource Point}" />
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </TabItem>

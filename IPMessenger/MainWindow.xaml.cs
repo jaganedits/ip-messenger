@@ -394,6 +394,9 @@ public partial class MainWindow : Window
         catch (IOException) { updateTimer.Interval = TimeSpan.FromMinutes(30); }
     }
 
+    /// <summary>Once, after installing.</summary>
+    public async void BringInOld() => Notify(null, "Old messages", await BringInAsync(OldHistory.DefaultPath));
+
     /// <summary>Adds the messages of the original IP Messenger. Returns what happened, to show.</summary>
     async Task<string> BringInAsync(string file)
     {

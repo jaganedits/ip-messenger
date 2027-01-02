@@ -83,7 +83,7 @@ public class Settings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    /// <summary>The standard settings, with what was set in the original IP Messenger if it was used here.</summary>
+    /// <summary>The standard settings, with what was set in the original IP Messenger if it was used here. Only the pop-up is always on at first.</summary>
     public static Settings Original(string root = @"Software\HSTools")
     {
         var s = new Settings();
@@ -100,7 +100,6 @@ public class Settings
             (s.Name, s.Group) = (nick, k.GetValue("GroupNameStr") as string ?? "");
             s.Sound = !On("NoBeep", !s.Sound);
             s.SoundFile = k.GetValue("SoundFile") as string ?? "";
-            s.PopUp = !On("NoPopup", !s.PopUp);
             s.Seal = On("SecretCheck", s.Seal);
             s.TellOpened = On("OpenCheck", s.TellOpened);
             s.KeepHistory = On("LogCheck", s.KeepHistory);
