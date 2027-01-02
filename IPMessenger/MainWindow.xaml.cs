@@ -944,11 +944,29 @@ public partial class MainWindow : Window
         return (at as FrameworkElement)?.DataContext as ChatLine;
     }
 
+    /// <summary>The picture that was clicked, or the only one of the message.</summary>
+    static FileItem? PictureOf(object sender) =>
+        (sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: FrameworkElement { DataContext: FileItem f } } ? f
+        : LineOf(sender)?.ShownFiles is [{ Image: not null } one] ? one : null;
+
+    void Menu_Click(object sender, RoutedEventArgs e)
+    {
+        // Not the button: it goes away when the mouse moves to the menu.
+        var at = (DependencyObject)sender;
+        while (at is not OnDemand) at = System.Windows.Media.VisualTreeHelper.GetParent(at);
+        var menu = (ContextMenu)FindResource("MessageMenu");
+        (menu.PlacementTarget, menu.Placement) = ((OnDemand)at, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>A right-click opens it at the mouse again.</summary>
+    void MessageMenu_Closed(object sender, RoutedEventArgs e) => ((ContextMenu)sender).ClearValue(ContextMenu.PlacementProperty);
+
     void MessageMenu_Opened(object sender, RoutedEventArgs e)
     {
         var menu = (ContextMenu)sender;
         if (LineOf(menu.Items[0]) is not { } line) return;
-        bool[] fits = [Current is { IsSeveral: false }, line.HasText, menu.PlacementTarget is FrameworkElement { DataContext: FileItem }, line.CanForward];
+        bool[] fits = [Current is { IsSeveral: false }, line.HasText, PictureOf(menu.Items[0]) is not null, line.CanForward];
         for (var i = 0; i < fits.Length; i++) ((MenuItem)menu.Items[i]).Visibility = fits[i] ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -961,7 +979,7 @@ public partial class MainWindow : Window
         catch (System.Runtime.InteropServices.ExternalException) { MessageWindow.Show(this, "Another program is using the clipboard. Try again.", Title); }
     }
 
-    void CopyPicture_Click(object sender, RoutedEventArgs e) => App.CopyPicture(sender);
+    void CopyPicture_Click(object sender, RoutedEventArgs e) { if (PictureOf(sender) is { } f) App.CopyPicture(f); }
 
     void Reply_Click(object sender, RoutedEventArgs e)
     {

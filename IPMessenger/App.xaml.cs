@@ -39,12 +39,12 @@ public partial class App : Application
     }
 
     /// <summary>From the menu of a picture, in every window.</summary>
-    void CopyPicture_Click(object sender, RoutedEventArgs e) => CopyPicture(sender);
-
-    public static void CopyPicture(object sender)
+    void CopyPicture_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: FrameworkElement { DataContext: FileItem f } }) Pictures.Copy(Pictures.Load(f.Path, int.MaxValue)); // not the small one of the chat
+        if ((sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: FrameworkElement { DataContext: FileItem f } }) CopyPicture(f);
     }
+
+    public static void CopyPicture(FileItem f) => Pictures.Copy(Pictures.Load(f.Path, int.MaxValue)); // not the small one of the chat
 
     /// <summary>Usage: IPMessenger.exe [port] [hidden]. Everyone who should see each other needs the same port.</summary>
     protected override void OnStartup(StartupEventArgs e)
