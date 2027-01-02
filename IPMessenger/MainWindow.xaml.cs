@@ -428,13 +428,13 @@ public partial class MainWindow : Window
     {
         if (OwnedWindows.OfType<HistoryWindow>().FirstOrDefault() is { } open) open.Close(); // new messages may have arrived
         List<HistoryEntry> all;
-        try { all = [.. history.Load().Select(Own)]; }
+        try { all = history.Load(Own); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             MessageWindow.Show(this, $"The message history cannot be read.\n\n{ex.Message}", Title);
             return;
         }
-        new HistoryWindow(all, only, Saved, found =>
+        new HistoryWindow(all, only, Saved, (e, on) => Star(e.Time, History.PeerOf(e), e.Mine, on), found =>
         {
             BringBack();
             // Everyone in the history is in the list, unless they were removed when they went offline.
@@ -549,7 +549,7 @@ public partial class MainWindow : Window
         try
         {
             // Two apps of one person are one chat. What still waits is only for whom it was written to.
-            foreach (var g in history.Load().Select(Own).GroupBy(KeyOf)
+            foreach (var g in history.Load(Own).GroupBy(KeyOf)
                 .GroupBy(k => k.Any(e => e.Mine && e.Status == ChatLine.Waiting) ? k.Key : History.PeerOf(k.Last()).Person, (_, keys) => keys.SelectMany(k => k).OrderBy(e => e.Time).ToList()))
             {
                 var last = g.Last();
@@ -578,7 +578,7 @@ public partial class MainWindow : Window
         var kept = (e.Pictures ?? []).Select(p => Path.Combine(pictures, Path.GetFileName(p))).ToLookup(File.Exists);
         var gone = e.Files.Select(f => $"Attached: {f}").Concat(kept[false].Select(_ => "Attached: a picture that is no longer there"));
         return new ChatLine(e.Mine, string.Join("\n", gone.Prepend(e.Text).Where(s => s != "")), [.. kept[true].Select(FileItem.Kept)])
-        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true, With = History.PeerOf(e), ToSeveral = e.ToSeveral, Partly = gone.Any() };
+        { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, Opened = e.Opened, Stored = true, With = History.PeerOf(e), ToSeveral = e.ToSeveral, Partly = gone.Any(), Starred = e.Starred };
     }
 
     /// <summary>A message that could not be sent before this app was closed.</summary>
@@ -588,7 +588,7 @@ public partial class MainWindow : Window
         {
             FileItem[] files = [.. (e.Pictures ?? []).Select(p => FileItem.Offer(c.NextFileId++, Path.Combine(pictures, Path.GetFileName(p)), picture: true)),
                 .. (e.ToSend ?? []).Select(p => FileItem.Offer(c.NextFileId++, p))];
-            return new(true, e.Text, files) { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, ToSeveral = e.ToSeveral, Stored = true, With = History.PeerOf(e) };
+            return new(true, e.Text, files) { Time = e.Time, Status = e.Status, No = e.No, Sealed = e.Sealed, ToSeveral = e.ToSeveral, Stored = true, With = History.PeerOf(e), Starred = e.Starred };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -969,8 +969,9 @@ public partial class MainWindow : Window
     {
         var menu = (ContextMenu)sender;
         if (LineOf(menu.Items[0]) is not { } line) return;
-        bool[] fits = [Current is { IsSeveral: false }, line.HasText, PictureOf(menu.Items[0]) is not null, line.CanForward];
+        bool[] fits = [Current is { IsSeveral: false }, line.HasText, PictureOf(menu.Items[0]) is not null, line.CanForward, line.Stored];
         for (var i = 0; i < fits.Length; i++) ((MenuItem)menu.Items[i]).Visibility = fits[i] ? Visibility.Visible : Visibility.Collapsed;
+        ((MenuItem)menu.Items[^1]).Header = line.Starred ? "Remove _star" : "_Star";
     }
 
     /// <summary>Only the marked part, if there is one.</summary>
@@ -989,6 +990,24 @@ public partial class MainWindow : Window
         if (Current is not { IsSeveral: false } c || LineOf(sender) is not { } line) return;
         c.ReplyTo = line;
         Input.Focus();
+    }
+
+    void Star_Click(object sender, RoutedEventArgs e)
+    {
+        if (LineOf(sender) is { Stored: true, With: { } with } line) Star(line.Time, with, line.Mine, !line.Starred);
+    }
+
+    /// <summary>Gives a saved message a star or takes it away, here and in the file. False if that failed.</summary>
+    bool Star(DateTime time, Peer with, bool mine, bool on)
+    {
+        try { history.Star(time, with.User, with.Host, mine, on); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageWindow.Show(this, $"The star could not be saved.\n\n{ex.Message}", Title);
+            return false;
+        }
+        foreach (var l in people.SelectMany(c => c.Lines).Where(l => l.Stored && l.Time == time && l.Mine == mine && l.With?.Key == with.Key)) l.Starred = on;
+        return true;
     }
 
     void Emoji_Click(object sender, RoutedEventArgs e)
@@ -1466,6 +1485,8 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
     public bool ToSeveral { get; init; }
     /// <summary>It is in the history file.</summary>
     public bool Stored { get; set; }
+    /// <summary>Kept as a favourite, to find it again in the history.</summary>
+    public bool Starred { get; set { field = value; Changed(); } }
     public const string Waiting = "Waiting until they are online";
     public bool IsWaiting => Mine && Status == Waiting;
     public bool NotSent => Mine && Status.StartsWith("Not sent");
@@ -1502,7 +1523,7 @@ public class ChatLine(bool mine, string text, IReadOnlyList<FileItem> files) : I
         _ => Status
     };
 
-    public override string ToString() => $"{(Mine ? "You" : "They")}: {Summary} {Clock} {Status} {(IsRead ? Opened : Sealed && Mine ? Mark : "")}"; // for screen readers
+    public override string ToString() => $"{(Mine ? "You" : "They")}: {Summary} {Clock} {Status} {(IsRead ? Opened : Sealed && Mine ? Mark : "")}{(Starred ? " Starred" : "")}"; // for screen readers
 
     public void MarkOpened()
     {

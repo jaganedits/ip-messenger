@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace IPMessenger;
 
@@ -12,6 +13,9 @@ public record HistoryEntry(DateTime Time, string User, string Host, string Nick,
     uint No = 0, bool Sealed = false, string Opened = "", string[]? Pictures = null,
     string[]? ToSend = null, bool ToSeveral = false, string Group = "")
 {
+    /// <summary>Saved in a line of its own, see <see cref="History.Star"/>.</summary>
+    [JsonIgnore] public bool Starred { get; init; }
+
     /// <summary>What may be shown: not the text of a sealed message that was never opened.</summary>
     public string Shown => Sealed && !Mine && Opened == "" ? "Sealed message"
         : string.Join("\n", (Pictures ?? []).Select(_ => "Picture").Concat(Files).Prepend(Text).Where(s => s != ""));
@@ -38,11 +42,21 @@ public class History(string path)
 
     public void AddAll(IReadOnlyCollection<HistoryEntry> entries)
     {
-        if (entries.Count == 0) return;
+        if (entries.Count > 0) AddLines(entries.Select(e => JsonSerializer.Serialize(e, Json)));
+    }
+
+    void AddLines(IEnumerable<string> lines)
+    {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         // The line break comes first, so a line cut off by a crash cannot spoil the next one.
-        File.AppendAllText(path, string.Concat(entries.Select(e => "\n" + JsonSerializer.Serialize(e, Json))), new UTF8Encoding(false));
+        File.AppendAllText(path, string.Concat(lines.Select(l => "\n" + l)), new UTF8Encoding(false));
     }
+
+    /// <summary>A line that says which message got a star or lost it. The last one counts. Older versions of the app skip it.</summary>
+    // ponytail: two messages of one person in the same instant get the star together. Only old ones from the original, which have whole seconds, can be that close.
+    record StarLine(DateTime Time, string User, string Host, bool Mine, bool? Star);
+
+    public void Star(DateTime time, string user, string host, bool mine, bool on) => AddLines([JsonSerializer.Serialize(new StarLine(time, user, host, mine, on), Json)]);
 
     /// <summary>Messages that contain every word, in the text, file names or the person's name. Newest first.</summary>
     public static IEnumerable<HistoryEntry> Find(IReadOnlyList<HistoryEntry> all, string words)
@@ -53,10 +67,12 @@ public class History(string path)
     }
 
     /// <summary>All readable messages, oldest first. Damaged lines are skipped, and stay in the file.</summary>
-    public List<HistoryEntry> Load()
+    /// <param name="own">Changes whose conversation a message belongs to.</param>
+    public List<HistoryEntry> Load(Func<HistoryEntry, HistoryEntry>? own = null)
     {
         var all = new List<HistoryEntry>();
         var numbered = new Dictionary<(string, string, bool, uint, DateTime), int>(); // saved again after a change: the later line counts
+        var starred = new HashSet<(string, string, bool, DateTime)>();
         if (!File.Exists(path)) return all;
         foreach (var line in File.ReadLines(path))
         {
@@ -69,9 +85,18 @@ public class History(string path)
                     if (e.No != 0) numbered[id] = all.Count;
                     all.Add(e);
                 }
+                else if (JsonSerializer.Deserialize<StarLine>(line, Json) is { User: not null, Host: not null, Star: { } on } s)
+                {
+                    var id = IdOf(Own(new(s.Time, s.User, s.Host, "", s.Mine, "", [], "")));
+                    if (on) starred.Add(id); else starred.Remove(id);
+                }
             }
             catch (JsonException) { }
         }
-        return [.. all.OrderBy(e => e.Time)]; // a sent message is saved once its result is known, so slightly late
+        return [.. all.Select(Own).Select(e => starred.Contains(IdOf(e)) ? e with { Starred = true } : e)
+            .OrderBy(e => e.Time)]; // a sent message is saved once its result is known, so slightly late
+
+        HistoryEntry Own(HistoryEntry e) => own?.Invoke(e) ?? e;
+        static (string, string, bool, DateTime) IdOf(HistoryEntry e) => (e.User, e.Host, e.Mine, e.Time);
     }
 }

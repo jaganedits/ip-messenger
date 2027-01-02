@@ -47,11 +47,9 @@ public static class Updates
     }
 
     /// <summary>For the About page. Each release writes its own here.</summary>
-    public static News WhatsNew { get; } = new("2.3.0",
-        "Installing offers to start the app with Windows, and to bring in your old messages from the original IP Messenger.",
-        "New installations always start with the pop-up on.",
-        "This page shows only what is new in this version.",
-        "The app is smaller: 75 MB instead of 81 MB.");
+    public static News WhatsNew { get; } = new("2.4.0",
+        "Favourites: right-click a message, or click the arrow next to it, and choose Star. Only you see your stars.",
+        "In the history, the star next to the search box shows only messages with a star.");
     public record News(string Version, params string[] Items);
 
     /// <summary>GitHub's answer about the newest release.</summary>
